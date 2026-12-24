@@ -1,0 +1,89 @@
+<Window x:Class="PinOCR.PinnedWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:PinOCR"
+        Title="贴图"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStartupLocation="Manual"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
+
+    <Window.ContextMenu>
+        <ContextMenu x:Name="PinMenu">
+            <MenuItem x:Name="OcrItem" Header="文字识别（OCR）" Click="OcrItem_Click" FontWeight="SemiBold" />
+            <MenuItem x:Name="AnnoItem" Header="批注（画框 / 箭头 / 文字）" Click="AnnoItem_Click" FontWeight="SemiBold" />
+            <Separator Style="{StaticResource MenuSeparatorStyle}" />
+            <MenuItem Header="复制图片（含批注）" Click="CopyImage_Click" />
+            <MenuItem Header="图片另存为…" Click="SaveAs_Click" />
+            <Separator Style="{StaticResource MenuSeparatorStyle}" />
+            <MenuItem Header="放大" InputGestureText="滚轮上" Click="ZoomIn_Click" />
+            <MenuItem Header="缩小" InputGestureText="滚轮下" Click="ZoomOut_Click" />
+            <MenuItem Header="原始大小" Click="ActualSize_Click" />
+            <Separator Style="{StaticResource MenuSeparatorStyle}" />
+            <MenuItem x:Name="TopmostItem" Header="始终置顶" IsCheckable="True" IsChecked="True" Click="Topmost_Click" />
+            <Separator Style="{StaticResource MenuSeparatorStyle}" />
+            <MenuItem Header="关于…" Click="About_Click" />
+            <MenuItem Header="关闭贴图" InputGestureText="Esc / 双击" Click="Close_Click" />
+        </ContextMenu>
+    </Window.ContextMenu>
+
+    <Grid x:Name="RootGrid" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- 第 0 行：图片本身，所有交互层只铺在这块上 -->
+        <Grid x:Name="ImageHost" Grid.Row="0" ClipToBounds="True">
+            <Image x:Name="PinImage" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality" />
+
+            <!-- 文字识别层：识别后直接盖在这张贴图上，按原位置标出每一行 -->
+            <Canvas x:Name="TextLayer" Background="#01000000" Visibility="Collapsed"
+                    MouseLeftButtonDown="TextLayer_MouseLeftButtonDown"
+                    MouseMove="TextLayer_MouseMove"
+                    MouseLeftButtonUp="TextLayer_MouseLeftButtonUp" />
+
+            <!-- 批注层：标注画在原图像素坐标系里，AnnoVisual 负责按当前缩放画出来并裁到图片边界 -->
+            <local:AnnoVisual x:Name="AnnoImage" Visibility="Collapsed" IsHitTestVisible="False" />
+
+            <Canvas x:Name="AnnoLayer" Background="#01000000" Visibility="Collapsed"
+                    MouseLeftButtonDown="AnnoLayer_MouseLeftButtonDown"
+                    MouseMove="AnnoLayer_MouseMove"
+                    MouseLeftButtonUp="AnnoLayer_MouseLeftButtonUp" />
+
+            <!-- 批注时给贴图描一圈边，方便看清图片的边界（同一场景下贴图和背景容易混成一片） -->
+            <Border x:Name="AnnoFrame" Visibility="Collapsed" IsHitTestVisible="False"
+                    BorderBrush="#FF3B9EFF" BorderThickness="1" />
+
+            <Canvas x:Name="AnnoTextHost" Visibility="Collapsed">
+                <!-- Padding/Border 必须是 0：否则输入时的文字比落笔后偏 3px，确认那一刻会"跳"一下 -->
+                <TextBox x:Name="AnnoTextBox" Visibility="Collapsed" AcceptsReturn="True"
+                         FontFamily="Microsoft YaHei UI" FontWeight="SemiBold" FontSize="18"
+                         Background="#B3FFFFFF" BorderThickness="0" Padding="0"
+                         MinWidth="24" MaxWidth="420" CaretBrush="#111111"
+                         PreviewKeyDown="AnnoTextBox_PreviewKeyDown" LostFocus="AnnoTextBox_LostFocus" />
+            </Canvas>
+
+            <Border x:Name="TextHint" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="6" Background="#D91F2328" CornerRadius="4" Padding="10,6" IsHitTestVisible="False">
+                <TextBlock x:Name="TextHintText" Foreground="White" FontSize="11.5"
+                           FontFamily="Microsoft YaHei UI" TextWrapping="Wrap" MaxWidth="520" />
+            </Border>
+
+            <Border x:Name="HoverBorder" BorderBrush="#3B9EFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False" />
+        </Grid>
+
+        <!-- 第 1 行：批注工具条 —— 在图片**外面**，批注时窗口自动加高，绝不压图片/批注内容 -->
+        <Border x:Name="AnnoToolbar" Grid.Row="1" Visibility="Collapsed"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                Background="#F2F4F7" BorderBrush="#D2D6DC" BorderThickness="0,1,0,0" Padding="4,3">
+            <WrapPanel x:Name="AnnoToolbarPanel" Orientation="Horizontal" />
+        </Border>
+    </Grid>
+</Window>
+

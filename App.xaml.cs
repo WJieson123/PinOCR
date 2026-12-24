@@ -1,0 +1,397 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Windows;
+using Keys = System.Windows.Forms.Keys;
+
+namespace PinOCR
+{
+    public partial class App : Application
+    {
+        private const string MutexName = "PinOCR.SingleInstance.v1";
+
+        private Mutex _mutex;
+        private TrayIconHost _tray;
+        private HotKeyHost _hotkeys;
+        private Settings _settings;
+        private readonly List<string> _hotkeyNotes = new List<string>();
+        private string _snipShortcut = "托盘菜单";
+        private bool _autoSnipChanged;
+        private int _pasteCount;
+
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+
+            bool createdNew;
+            // 正常情况用固定互斥体保证单实例；自动化测试时可用 PINOCR_MUTEX 起一个独立实例，互不干扰
+            var mutexName = Environment.GetEnvironmentVariable("PINOCR_MUTEX");
+            if (string.IsNullOrWhiteSpace(mutexName))
+                mutexName = MutexName;
+            _mutex = new Mutex(true, mutexName, out createdNew);
+            if (!createdNew)
+            {
+                MessageBox.Show("贴图识字已经在运行了。\n用任务栏右下角的托盘图标，或右键托盘图标 → 快捷键设置 查看当前热键。",
+                    "贴图识字", MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown();
+                return;
+            }
+
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            // 所有对话框/工具窗口统一使用 exe 内嵌的应用图标
+            EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+                new RoutedEventHandler((s, e) => AppIcon.Apply(s as Window)));
+
+            _settings = Settings.Load();
+
+            // 用户设的热键优先；如果被别的程序占用，截图热键退回到候选列表，其余给提示
+            if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
+                _hotkeyNotes.Add(error);
+
+            if (_autoSnipChanged)
+            {
+                _autoSnipChanged = false;
+                _settings.Save();
+                Log.Write("hotkey auto-switched to " + _settings.Snip.Text);
+            }
+
+            _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings);
+
+            // 命令行：--pin <图片路径> / --ocr <图片路径>，便于自动化验证
+            HandleCommandLine(e.Args);
+        }
+
+        /// <summary>
+        /// 注册三个热键。snipFallback=true 时，若用户的截图热键被占用就依次试内置候选，
+        /// 保证至少有一个能用的截图键（换键的事情通过托盘菜单「快捷键设置」随时可改）。
+        /// </summary>
+        private bool RegisterAll(Settings settings, bool snipFallback, out string error)
+        {
+            error = null;
+
+            _hotkeys?.Dispose();
+            _hotkeys = new HotKeyHost();
+
+            var snipOk = _hotkeys.Register(settings.Snip.Modifiers, settings.Snip.VirtualKey,
+                "截图并贴图 " + settings.Snip.Text, StartSnip);
+            var snipLabel = settings.Snip.Text;
+
+            if (!snipOk && snipFallback)
+            {
+                var candidates = new List<HotkeySpec>
+                {
+                    new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F1 },
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.A },
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_SHIFT, VirtualKey = Keys.A },
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.S },
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.Q },
+                    new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F2 }
+                };
+
+                foreach (var candidate in candidates)
+                {
+                    if (candidate.Text == settings.Snip.Text)
+                        continue;
+
+                    if (_hotkeys.Register(candidate.Modifiers, candidate.VirtualKey, "截图并贴图 " + candidate.Text, StartSnip))
+                    {
+                        snipOk = true;
+                        snipLabel = candidate.Text;
+                        // 自动换的键要写回设置，否则设置窗口里显示的是没生效的那个组合
+                        settings.Snip = candidate;
+                        _autoSnipChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!snipOk)
+                error = "截图热键「" + settings.Snip.Text + "」已被其他程序占用（错误码 1409），可在托盘菜单「快捷键设置」里换一个。";
+
+            _snipShortcut = snipOk ? snipLabel : "托盘菜单";
+
+            if (!_hotkeys.Register(settings.Paste.Modifiers, settings.Paste.VirtualKey, "贴图 " + settings.Paste.Text, PasteFromClipboard))
+                error = Append(error, "贴图热键「" + settings.Paste.Text + "」已被其他程序占用。");
+
+            if (!_hotkeys.Register(settings.Ocr.Modifiers, settings.Ocr.VirtualKey, "识别剪贴板图片 " + settings.Ocr.Text, OcrClipboard))
+                error = Append(error, "识别热键「" + settings.Ocr.Text + "」已被其他程序占用。");
+
+            return snipOk;
+        }
+
+        private static string Append(string existing, string message)
+            => string.IsNullOrEmpty(existing) ? message : existing + "\n" + message;
+
+        /// <summary>从设置窗口调用：注册成功才落盘，失败回滚成原来的组合。</summary>
+        private string ApplySettings(Settings next)
+        {
+            var previous = _settings;
+
+            if (RegisterAll(next, false, out var error) && string.IsNullOrEmpty(error))
+            {
+                _settings = next;
+                next.Save();
+                _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text);
+                _hotkeyNotes.Clear();
+                return null;
+            }
+
+            RegisterAll(previous, true, out _);
+            _tray?.SetShortcuts(_snipShortcut, previous.Paste.Text, previous.Ocr.Text);
+            return error ?? "热键注册失败，请换一个组合。";
+        }
+
+        private void ShowHotkeySettings()
+        {
+            var window = new HotkeyWindow(_settings, ApplySettings);
+            window.ShowDialog();
+        }
+
+        private void HandleCommandLine(string[] args)
+        {
+            if (args == null || args.Length == 0)
+                return;
+
+            foreach (var raw in args)
+            {
+                if (raw.ToLowerInvariant().TrimStart('-') == "settings")
+                {
+                    ShowHotkeySettings();
+                    return;
+                }
+            }
+
+            for (var i = 0; i < args.Length - 1; i++)
+            {
+                var flag = args[i].ToLowerInvariant().TrimStart('-');
+                if (flag != "pin" && flag != "ocr")
+                    continue;
+
+                var path = args[i + 1];
+                if (!File.Exists(path))
+                    continue;
+
+                try
+                {
+                    var image = ScreenCapture.FromFile(path);
+                    if (flag == "pin")
+                    {
+                        var cursor = Native.GetCursorPosition();
+                        PinImage(image, cursor.X + 60, cursor.Y + 60);
+                    }
+                    else
+                    {
+                        var ignored = RunOcrOnImage(image);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Toast.Show("打开图片失败：" + ex.Message);
+                }
+            }
+        }
+
+        private void StartSnip()
+        {
+            try
+            {
+                var cursor = Native.GetCursorPosition();
+                var monitor = Native.GetMonitorBounds(cursor);
+                var scale = Native.GetScaleForPoint(cursor);
+                var shot = ScreenCapture.Capture(monitor);
+
+                var overlay = new SnipOverlay(shot, monitor, scale);
+
+                // 截图期间临时独占 Esc：overlay 常常拿不到键盘焦点（热键唤起、无边框置顶窗口），
+                // 靠窗体的 PreviewKeyDown 收不到，这里用全局热键保证 Esc 一定能取消。
+                HotKeyHost cancelKeys = null;
+                try
+                {
+                    cancelKeys = new HotKeyHost();
+                    if (!cancelKeys.Register(0, Keys.Escape, "取消框选 Esc", () => overlay.Close()))
+                    {
+                        cancelKeys.Dispose();
+                        cancelKeys = null;
+                    }
+                }
+                catch
+                {
+                    cancelKeys = null;
+                }
+
+                overlay.Closed += (s, e) => cancelKeys?.Dispose();
+
+                overlay.Completed += physical =>
+                {
+                    var relative = new Int32Rect(
+                        physical.X - monitor.X,
+                        physical.Y - monitor.Y,
+                        physical.Width,
+                        physical.Height);
+
+                    var cropped = ScreenCapture.Crop(shot, relative);
+                    TrySetClipboardImage(cropped);
+                    PinImage(cropped, physical.X, physical.Y);
+                    Toast.Show("已贴图，鼠标停上去右键即可识别文字", physical.X, physical.Y);
+                };
+
+                overlay.Show();
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("截图失败：" + ex.Message);
+            }
+        }
+
+        private void PasteFromClipboard()
+        {
+            var image = GetClipboardImage();
+            if (image == null)
+            {
+                Toast.Show("剪贴板里没有图片。先截图（" + _settings.Snip.Text + "）或在别处复制一张图片。");
+                return;
+            }
+
+            var cursor = Native.GetCursorPosition();
+            var offset = 20 + (_pasteCount++ % 6) * 24;
+            PinImage(image, cursor.X + offset, cursor.Y + offset);
+        }
+
+        private async void OcrClipboard()
+        {
+            var image = GetClipboardImage();
+            if (image == null)
+            {
+                Toast.Show("剪贴板里没有图片。先复制一张图，再按 " + _settings.Ocr.Text + "。");
+                return;
+            }
+
+            await RunOcrOnImage(image);
+        }
+
+        private async System.Threading.Tasks.Task RunOcrOnImage(System.Windows.Media.Imaging.BitmapSource image)
+        {
+            var outcome = await OcrService.RecognizeAsync(image);
+
+            if (!string.IsNullOrEmpty(outcome.Failure))
+            {
+                Toast.Show("识别失败：" + outcome.Failure);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(outcome.Text))
+            {
+                Toast.Show("没识别到文字。图片可能只有图形，或文字太小、太模糊。");
+                return;
+            }
+
+            var copied = TrySetClipboardText(outcome.Text);
+            new OcrResultWindow(outcome, copied).Show();
+            if (copied)
+                Toast.Show("已识别 " + outcome.LineCount + " 行，文字已复制");
+        }
+
+        private void PinImage(System.Windows.Media.Imaging.BitmapSource image, double physicalX, double physicalY)
+        {
+            var window = new PinnedWindow(image, physicalX, physicalY);
+            window.Show();
+        }
+
+        private void ShowHelp()
+        {
+            var text =
+                "贴图识字　v" + AboutInfo.Version + "\n\n" +
+                "常用操作（热键都能自己改：托盘菜单 → 快捷键设置）\n" +
+                "  " + _snipShortcut + "　框选截图并贴到屏幕上\n" +
+                "  " + _settings.Paste.Text + "　　把剪贴板里的图片贴到屏幕上\n" +
+                "  " + _settings.Ocr.Text + "　　直接识别剪贴板图片里的文字\n\n" +
+                "贴图窗口上\n" +
+                "  鼠标停到图片上　出现蓝色细边框\n" +
+                "  右键　　　　　　菜单里选「文字识别（OCR）」，识别结果直接标在图片原位\n" +
+                "  识别模式下　　　在图上拖动框选要复制的文字，单击选一整行，Esc/右键 退出\n" +
+                "  滚轮　　　　　　放大 / 缩小\n" +
+                "  左键拖动　　　　移动位置\n" +
+                "  双击 / Esc　　　关闭这张贴图\n" +
+                "  右键 → 关于…　　版本、作者、许可协议、修订记录\n\n" +
+                "识别用的是 Windows 自带的离线 OCR，不联网、不上传图片。";
+
+            if (_hotkeyNotes.Count > 0)
+                text += "\n\n注意：以下快捷键被别的程序占用，未生效\n  " + string.Join("\n  ", _hotkeyNotes);
+
+            MessageBox.Show(text, "贴图识字 · 使用说明", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void ShowAbout()
+        {
+            PinnedWindow.ShowAboutWindow();
+        }
+
+        private void ExitApp()
+        {
+            _hotkeys?.Dispose();
+            _tray?.Dispose();
+            Shutdown();
+        }
+
+        protected override void OnExit(ExitEventArgs e)
+        {
+            _hotkeys?.Dispose();
+            _tray?.Dispose();
+            _mutex?.Dispose();
+            base.OnExit(e);
+        }
+
+        // ---- 剪贴板 ----
+
+        private static System.Windows.Media.Imaging.BitmapSource GetClipboardImage()
+        {
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                try
+                {
+                    if (Clipboard.ContainsImage())
+                    {
+                        var image = Clipboard.GetImage();
+                        if (image != null)
+                        {
+                            image.Freeze();
+                            return image;
+                        }
+                    }
+
+                    if (Clipboard.ContainsFileDropList())
+                    {
+                        foreach (string path in Clipboard.GetFileDropList())
+                        {
+                            if (!File.Exists(path))
+                                continue;
+
+                            var extension = Path.GetExtension(path).ToLowerInvariant();
+                            var wanted = new List<string> { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff" };
+                            if (wanted.Contains(extension))
+                                return ScreenCapture.FromFile(path);
+                        }
+                    }
+
+                    return null;
+                }
+                catch
+                {
+                    Thread.Sleep(60);
+                }
+            }
+
+            return null;
+        }
+
+        private static bool TrySetClipboardImage(System.Windows.Media.Imaging.BitmapSource image)
+            => ClipboardHelper.SetImage(image);
+
+        private static bool TrySetClipboardText(string text) => ClipboardHelper.SetText(text);
+    }
+}
+
+
+

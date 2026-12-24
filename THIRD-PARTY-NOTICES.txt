@@ -1,0 +1,29 @@
+# 贴图识字（PinOCR）第三方组件声明
+
+本仓库的源代码除下列组件外均为作者原创。发布的可执行文件（自包含单文件）中**包含**了
+下列运行时的二进制，源码仓库本身不包含第三方源代码。
+
+## 1. .NET 运行时 / Windows Desktop 运行时（随 exe 打包）
+
+- 组件：`.NET Runtime 9.0`、`Windows Desktop Runtime 9.0`（含 WPF、WinForms、System.Drawing.Common）
+- 版权：Copyright (c) .NET Foundation and Contributors
+- 许可：MIT License
+- 许可全文：https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+- 用途：单文件自包含发布，使用户无需预装 .NET 即可运行
+
+## 2. Microsoft Windows 系统组件（不随仓库分发）
+
+- `Windows.Media.Ocr`（系统本地 OCR 引擎）、`Windows.Graphics.Capture`/GDI 屏幕捕获等
+- 通过 Windows SDK 投影调用，属于操作系统自带能力，不随本项目分发任何二进制
+- 使用受 Windows 操作系统许可约束
+
+## 3. 图标与图像素材
+
+- `assets/app.ico`、`assets/logo/*` 为作者为本项目绘制/生成的原创素材
+- 未使用任何第三方软件的图标、位图或商标
+
+## 4. 未引入的组件（声明）
+
+本项目**没有**引入任何第三方 NuGet 包、没有复制任何开源项目的源代码（包括但不限于
+Snipaste、ScreenToGif、微信/钉钉截图工具）。若后续引入第三方代码，将在此文件登记其
+名称、版本、许可与出处。

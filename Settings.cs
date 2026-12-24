@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Windows.Input;
+using Keys = System.Windows.Forms.Keys;
+
+namespace PinOCR
+{
+    /// <summary>一个全局热键：修饰键 + 主键，文本形如 "Ctrl+Alt+A"。</summary>
+    internal sealed class HotkeySpec
+    {
+        public const uint MOD_ALT = 0x0001;
+        public const uint MOD_CONTROL = 0x0002;
+        public const uint MOD_SHIFT = 0x0004;
+        public const uint MOD_WIN = 0x0008;
+
+        public uint Modifiers { get; set; }
+        public Keys VirtualKey { get; set; }
+
+        public bool IsValid => VirtualKey != Keys.None;
+
+        public string Text => Format(Modifiers, VirtualKey);
+
+        public static HotkeySpec Parse(string text, HotkeySpec fallback)
+        {
+            return TryParse(text, out var spec) ? spec : fallback;
+        }
+
+        public static bool TryParse(string text, out HotkeySpec spec)
+        {
+            spec = null;
+            if (string.IsNullOrWhiteSpace(text))
+                return false;
+
+            var parts = text.Split(new[] { '+' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+                return false;
+
+            uint modifiers = 0;
+            for (var i = 0; i < parts.Length - 1; i++)
+            {
+                switch (parts[i].Trim().ToLowerInvariant())
+                {
+                    case "ctrl":
+                    case "control":
+                        modifiers |= MOD_CONTROL;
+                        break;
+                    case "alt":
+                        modifiers |= MOD_ALT;
+                        break;
+                    case "shift":
+                        modifiers |= MOD_SHIFT;
+                        break;
+                    case "win":
+                    case "windows":
+                        modifiers |= MOD_WIN;
+                        break;
+                    default:
+                        return false;
+                }
+            }
+
+            var keyText = parts[parts.Length - 1].Trim();
+            if (keyText.Length == 0)
+                return false;
+
+            Keys key;
+            if (!Enum.TryParse(keyText, true, out key))
+            {
+                // 单字符（A~Z / 0~9）也能认
+                if (keyText.Length == 1 && char.IsLetterOrDigit(keyText[0]))
+                    key = (Keys)char.ToUpperInvariant(keyText[0]);
+                else
+                    return false;
+            }
+
+            if (key == Keys.None)
+                return false;
+
+            spec = new HotkeySpec { Modifiers = modifiers, VirtualKey = key };
+            return true;
+        }
+
+        /// <summary>从界面按键事件生成：F1~F24 允许不带修饰键，其余必须带 Ctrl/Alt/Shift/Win。</summary>
+        public static bool TryFromKeyEvent(Key key, ModifierKeys modifiers, out HotkeySpec spec)
+        {
+            spec = null;
+
+            if (key == Key.None || key == Key.LeftCtrl || key == Key.RightCtrl ||
+                key == Key.LeftAlt || key == Key.RightAlt ||
+                key == Key.LeftShift || key == Key.RightShift ||
+                key == Key.LWin || key == Key.RWin)
+                return false;
+
+            var virtualKey = KeyInterop.VirtualKeyFromKey(key);
+            if (virtualKey <= 0)
+                return false;
+
+            uint mods = 0;
+            if ((modifiers & ModifierKeys.Control) != 0) mods |= MOD_CONTROL;
+            if ((modifiers & ModifierKeys.Alt) != 0) mods |= MOD_ALT;
+            if ((modifiers & ModifierKeys.Shift) != 0) mods |= MOD_SHIFT;
+            if ((modifiers & ModifierKeys.Windows) != 0) mods |= MOD_WIN;
+
+            var winFormsKey = (Keys)virtualKey;
+            var isFunctionKey = winFormsKey >= Keys.F1 && winFormsKey <= Keys.F24;
+
+            if (mods == 0 && !isFunctionKey)
+                return false;
+
+            spec = new HotkeySpec { Modifiers = mods, VirtualKey = winFormsKey };
+            return true;
+        }
+
+        public static string Format(uint modifiers, Keys key)
+        {
+            var builder = new StringBuilder();
+            if ((modifiers & MOD_CONTROL) != 0) builder.Append("Ctrl+");
+            if ((modifiers & MOD_ALT) != 0) builder.Append("Alt+");
+            if ((modifiers & MOD_SHIFT) != 0) builder.Append("Shift+");
+            if ((modifiers & MOD_WIN) != 0) builder.Append("Win+");
+            builder.Append(KeyName(key));
+            return builder.ToString();
+        }
+
+        private static string KeyName(Keys key)
+        {
+            if (key >= Keys.D0 && key <= Keys.D9)
+                return ((char)('0' + (key - Keys.D0))).ToString();
+
+            if (key >= Keys.A && key <= Keys.Z)
+                return key.ToString();
+
+            var name = key.ToString();
+            if (name.StartsWith("Oem", StringComparison.Ordinal))
+                return name;
+
+            // PrintScreen / PageUp 这类英文名保持原样即可
+            return name;
+        }
+    }
+
+    /// <summary>用户设置：三个热键，存 %APPDATA%\PinOCR\settings.ini。</summary>
+    internal sealed class Settings
+    {
+        // 默认：F1 截图并贴图、F3 贴剪贴板图片、Ctrl+Insert 识别剪贴板图片
+        public HotkeySpec Snip { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F1 };
+        public HotkeySpec Paste { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F3 };
+        public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL, VirtualKey = Keys.Insert };
+
+        private static string Dir => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PinOCR");
+
+        private static string FilePath => Path.Combine(Dir, "settings.ini");
+
+        public static Settings Load()
+        {
+            var settings = new Settings();
+
+            try
+            {
+                if (!File.Exists(FilePath))
+                    return settings;
+
+                foreach (var raw in File.ReadAllLines(FilePath))
+                {
+                    var line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";"))
+                        continue;
+
+                    var index = line.IndexOf('=');
+                    if (index <= 0)
+                        continue;
+
+                    var name = line.Substring(0, index).Trim().ToLowerInvariant();
+                    var value = line.Substring(index + 1).Trim();
+
+                    switch (name)
+                    {
+                        case "snip":
+                            settings.Snip = HotkeySpec.Parse(value, settings.Snip);
+                            break;
+                        case "paste":
+                            settings.Paste = HotkeySpec.Parse(value, settings.Paste);
+                            break;
+                        case "ocr":
+                            settings.Ocr = HotkeySpec.Parse(value, settings.Ocr);
+                            break;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Write("settings load failed: " + ex.Message);
+            }
+
+            return settings;
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                var lines = new List<string>
+                {
+                    "# 贴图识字快捷键设置；改完存盘重开程序也生效",
+                    "snip=" + Snip.Text,
+                    "paste=" + Paste.Text,
+                    "ocr=" + Ocr.Text
+                };
+                File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
+            }
+            catch (Exception ex)
+            {
+                Log.Write("settings save failed: " + ex.Message);
+            }
+        }
+
+        public Settings Clone() => new Settings { Snip = Snip, Paste = Paste, Ocr = Ocr };
+    }
+}
+

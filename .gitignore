@@ -1,0 +1,30 @@
+# 构建产物
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.pdb
+*.exe
+*.dll
+*.nupkg
+*.snupkg
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+
+# 发布目录（成品 exe 走 GitHub Releases，不进仓库）
+贴图识字/
+publish/
+out/
+
+# 图标编辑器中间工程（体积大，非必要）
+ICO/*.ifx
+
+# 系统与临时
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+*.tmp
