@@ -7,6 +7,17 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 ![界面预览](assets/logo/logo-preview.png)
 
+## 下载
+
+直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
+
+- 最新版：[Releases · v1.0.4](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.4/PinOCR.exe)（75,379,268 B）
+- 校验：`SHA256 5f8e2d4b720f112f6c3615c9e50ed4d22b7d4c8d356974c3e1433adc24cdbc0e`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.4/Usage-zhCN.md)
+
+exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
+
 ## 功能
 
 | 功能 | 说明 |
@@ -29,7 +40,7 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 需要 .NET SDK 9.0 或更高：
 
 ```powershell
-git clone <your-repo-url>
+git clone https://github.com/WJieson123/PinOCR.git
 cd PinOCR
 dotnet publish -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
