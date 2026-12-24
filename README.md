@@ -5,8 +5,6 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 单文件绿色版，**不联网、不上传图片**，文字识别走 Windows 自带的本地 OCR 引擎。
 
-![界面预览](assets/logo/logo-preview.png)
-
 ## 下载
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
