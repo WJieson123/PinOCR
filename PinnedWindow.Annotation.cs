@@ -18,14 +18,26 @@ namespace PinOCR
     /// </summary>
     public partial class PinnedWindow
     {
+        /// <summary>常用色：深浅都有，白/黑在里面（白色专门用来盖字、挡背景）。</summary>
         private static readonly Color[] AnnoPalette =
         {
             Color.FromRgb(0xFF, 0x3B, 0x30), // 红
             Color.FromRgb(0xFF, 0x95, 0x00), // 橙
             Color.FromRgb(0xFF, 0xD6, 0x0A), // 黄
             Color.FromRgb(0x34, 0xC7, 0x59), // 绿
+            Color.FromRgb(0x00, 0xC7, 0xBE), // 青
             Color.FromRgb(0x3B, 0x9E, 0xFF), // 蓝
-            Color.FromRgb(0x1E, 0x25, 0x30)  // 黑
+            Color.FromRgb(0x5E, 0x5C, 0xE6), // 靛
+            Color.FromRgb(0xAF, 0x52, 0xDE), // 紫
+            Color.FromRgb(0xFF, 0x2D, 0x95), // 品红
+            Color.FromRgb(0x1E, 0x25, 0x30), // 黑
+            Color.FromRgb(0x8E, 0x99, 0xA8), // 灰
+            Color.FromRgb(0xFF, 0xFF, 0xFF)  // 白
+        };
+
+        private static readonly string[] AnnoPaletteNames =
+        {
+            "红", "橙", "黄", "绿", "青", "蓝", "靛", "紫", "品红", "黑", "灰", "白"
         };
 
         private bool _annoMode;
@@ -53,6 +65,8 @@ namespace PinOCR
         private HotKeyHost _annoCancelHotkey;
         private readonly Dictionary<AnnoTool, Button> _toolButtons = new Dictionary<AnnoTool, Button>();
         private readonly List<Border> _colorDots = new List<Border>();
+        private readonly Dictionary<Border, Color> _colorDotColors = new Dictionary<Border, Color>();
+        private Border _moreColorDot;
         private TextBlock _sizeLabel;
         private Button _lineStyleButton;
         private Button _arrowStyleButton;
@@ -107,7 +121,7 @@ namespace PinOCR
 
             BuildToolbar();
             RefreshToolSelection();
-            ShowAnnoHint("批注中：左键拖动绘制 · 下方工具条换工具/颜色 · Ctrl+Z 撤销 · Esc / 右键 退出");
+            ShowAnnoHint("批注中：左键拖动绘制 · 工具条换工具/颜色（末尾彩虹块=自定义色）· 滚轮调线宽/字号 · Ctrl+Z 撤销 · Esc / 右键 退出");
 
             Cursor = _annoTool == AnnoTool.Text ? Cursors.IBeam : Cursors.Cross;
 
@@ -249,40 +263,44 @@ namespace PinOCR
             AnnoToolbarPanel.Children.Clear();
             _toolButtons.Clear();
             _colorDots.Clear();
+            _colorDotColors.Clear();
+            _moreColorDot = null;
 
-            var tools = new StackPanel { Orientation = Orientation.Horizontal };
-            AnnoToolbarPanel.Children.Add(tools);
-
-            AddToolButton(tools, AnnoTool.Rect, "框", "矩形框（1）");
-            AddToolButton(tools, AnnoTool.Ellipse, "圆", "椭圆/圈重点（2）");
-            AddToolButton(tools, AnnoTool.Arrow, "箭", "箭头（3）");
-            AddToolButton(tools, AnnoTool.Pen, "笔", "自由画线（4）");
-            AddToolButton(tools, AnnoTool.Highlight, "荧", "荧光笔，半透明粗线（5）");
-            AddToolButton(tools, AnnoTool.Mosaic, "马", "马赛克，拖出一块（6）");
-            AddToolButton(tools, AnnoTool.Text, "字", "文字批注，点一下就能打字（7）");
-            AddToolButton(tools, AnnoTool.Eraser, "擦", "橡皮：点一下删掉那一笔（8）");
+            // 工具按钮直接放进 WrapPanel：工具变多了，窄图上按按钮自己换行，不会整组被裁掉
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Rect, "框", "空心矩形框（1）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Ellipse, "圆", "空心椭圆/圈重点（2）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.RectFill, "实框", "实心填充矩形，用来盖住、打码、标重点（3）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.EllipseFill, "实圆", "实心填充椭圆（4）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Arrow, "箭", "箭头（5）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Pen, "笔", "自由画线（6）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Highlight, "荧", "荧光笔，半透明粗线（7）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Mosaic, "马", "马赛克，拖出一块（8）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Text, "字", "文字批注，点一下就能打字（9）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.Eraser, "擦", "橡皮：点一下删掉那一笔（0）");
 
             AnnoToolbarPanel.Children.Add(Separator());
 
             var colors = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             AnnoToolbarPanel.Children.Add(colors);
 
-            foreach (var color in AnnoPalette)
+            for (var i = 0; i < AnnoPalette.Length; i++)
             {
+                var color = AnnoPalette[i];
                 var dot = new Border
                 {
-                    Width = 15,
-                    Height = 15,
-                    CornerRadius = new CornerRadius(8),
+                    Width = 14,
+                    Height = 14,
+                    CornerRadius = new CornerRadius(7),
                     Background = new SolidColorBrush(color),
                     BorderThickness = new Thickness(2),
-                    BorderBrush = Brushes.Transparent,
-                    Margin = new Thickness(3, 0, 3, 0),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x8E, 0x99, 0xA8)),
+                    Margin = new Thickness(2.5, 0, 2.5, 0),
                     Cursor = Cursors.Hand,
-                    ToolTip = "颜色"
+                    ToolTip = "颜色：" + AnnoPaletteNames[i]
                 };
 
                 var captured = color;
+                var capturedDot = dot;
                 dot.MouseLeftButtonDown += (s, e) =>
                 {
                     _annoColor = captured;
@@ -291,8 +309,29 @@ namespace PinOCR
                 };
 
                 _colorDots.Add(dot);
+                _colorDotColors[capturedDot] = captured;
                 colors.Children.Add(dot);
             }
+
+            // 「更多」：彩虹块，点开自定义色值/混色面板
+            _moreColorDot = new Border
+            {
+                Width = 16,
+                Height = 16,
+                CornerRadius = new CornerRadius(4),
+                Background = RainbowBrush(),
+                BorderThickness = new Thickness(2),
+                BorderBrush = Brushes.Transparent,
+                Margin = new Thickness(4, 0, 3, 0),
+                Cursor = Cursors.Hand,
+                ToolTip = "更多颜色：自定义色值 #RRGGBB、RGB 混色、不透明度"
+            };
+            _moreColorDot.MouseLeftButtonDown += (s, e) =>
+            {
+                OpenColorPicker();
+                e.Handled = true;
+            };
+            colors.Children.Add(_moreColorDot);
 
             AnnoToolbarPanel.Children.Add(Separator());
 
@@ -354,6 +393,40 @@ namespace PinOCR
             RefreshToolSelection();
         }
 
+        /// <summary>「更多颜色」那个小方块的底：一圈彩虹，提示这里能调出任意颜色。</summary>
+        private static Brush RainbowBrush()
+        {
+            var brush = new LinearGradientBrush();
+            brush.StartPoint = new Point(0, 0);
+            brush.EndPoint = new Point(1, 1);
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0xFF, 0x3B, 0x30), 0.0));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0xFF, 0xD6, 0x0A), 0.3));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x34, 0xC7, 0x59), 0.5));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x00, 0xC7, 0xBE), 0.68));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x3B, 0x9E, 0xFF), 0.84));
+            brush.GradientStops.Add(new GradientStop(Color.FromRgb(0xAF, 0x52, 0xDE), 1.0));
+            brush.Freeze();
+            return brush;
+        }
+
+        /// <summary>打开自定义颜色面板；选定了就用它当当前色，并刷新色块高亮。</summary>
+        private void OpenColorPicker()
+        {
+            try
+            {
+                var picker = new ColorPickerWindow(_annoColor, this);
+                if (picker.ShowDialog() == true)
+                    _annoColor = picker.SelectedColor;
+            }
+            catch (Exception ex)
+            {
+                Log.Write("color picker failed: " + ex.Message);
+            }
+
+            RefreshToolSelection();
+            Log.Write("anno color: " + _annoColor);
+        }
+
         private static string LineStyleLabel(AnnoLineStyle style) => style switch
         {
             AnnoLineStyle.Dash => "虚线",
@@ -374,6 +447,9 @@ namespace PinOCR
         {
             if (_annoTool == AnnoTool.Text)
                 return "字号 " + (int)Math.Round(_annoFontSize) + "（滚轮调）";
+
+            if (_annoTool == AnnoTool.RectFill || _annoTool == AnnoTool.EllipseFill)
+                return "实心填充（无粗细）";
 
             if (_annoTool == AnnoTool.Highlight)
                 return "线宽 " + ThicknessFor(_annoTool).ToString("0.#") + "（滚轮调）";
@@ -579,7 +655,7 @@ namespace PinOCR
             UpdateDraft();
         }
 
-        /// <summary>数字键 1~8 直接切工具，跟常见截图工具的用法一致。</summary>
+        /// <summary>数字键 1~9、0 直接切工具，跟常见截图工具的用法一致。</summary>
         private bool TrySelectToolByNumber(Key key)
         {
             var index = key switch
@@ -592,6 +668,8 @@ namespace PinOCR
                 Key.D6 or Key.NumPad6 => 5,
                 Key.D7 or Key.NumPad7 => 6,
                 Key.D8 or Key.NumPad8 => 7,
+                Key.D9 or Key.NumPad9 => 8,
+                Key.D0 or Key.NumPad0 => 9,
                 _ => -1
             };
 
@@ -604,8 +682,9 @@ namespace PinOCR
 
             var order = new[]
             {
-                AnnoTool.Rect, AnnoTool.Ellipse, AnnoTool.Arrow, AnnoTool.Pen,
-                AnnoTool.Highlight, AnnoTool.Mosaic, AnnoTool.Text, AnnoTool.Eraser
+                AnnoTool.Rect, AnnoTool.Ellipse, AnnoTool.RectFill, AnnoTool.EllipseFill,
+                AnnoTool.Arrow, AnnoTool.Pen, AnnoTool.Highlight, AnnoTool.Mosaic,
+                AnnoTool.Text, AnnoTool.Eraser
             };
 
             if (index >= order.Length)
@@ -679,11 +758,27 @@ namespace PinOCR
                     : Color.FromRgb(0x1E, 0x25, 0x30));
             }
 
-            foreach (var dot in _colorDots)
+            foreach (var pair in _colorDotColors)
             {
-                var brush = (SolidColorBrush)dot.Background;
-                dot.BorderBrush = brush.Color == _annoColor ? Brushes.White : Brushes.Transparent;
-                dot.Effect = brush.Color == _annoColor
+                var selected = pair.Value == _annoColor;
+                pair.Key.BorderBrush = selected
+                    ? Brushes.White
+                    : new SolidColorBrush(Color.FromArgb(0x66, 0x8E, 0x99, 0xA8));
+                pair.Key.Effect = selected
+                    ? new System.Windows.Media.Effects.DropShadowEffect
+                        { Color = Colors.Black, BlurRadius = 3, ShadowDepth = 0, Opacity = 0.55 }
+                    : null;
+            }
+
+            // 当前色不在常用色里（自定义色）时，让「更多」那个方块直接显示它
+            if (_moreColorDot != null)
+            {
+                var isCustom = Array.IndexOf(AnnoPalette, _annoColor) < 0;
+                _moreColorDot.Background = isCustom
+                    ? new SolidColorBrush(_annoColor)
+                    : RainbowBrush();
+                _moreColorDot.BorderBrush = isCustom ? Brushes.White : Brushes.Transparent;
+                _moreColorDot.Effect = isCustom
                     ? new System.Windows.Media.Effects.DropShadowEffect
                         { Color = Colors.Black, BlurRadius = 3, ShadowDepth = 0, Opacity = 0.55 }
                     : null;

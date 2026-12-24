@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.4";
+        public const string Version = "1.0.5";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,12 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.0.5", "2026-12-24",
+                "批注颜色扩充：常用色从 6 色扩到 12 色（新增橙、青、靛、紫、品红、白），白/黑/灰都有了。\n" +
+                "新增「更多颜色」入口：工具条末尾的彩虹块打开自定义颜色面板，可直接填 #RRGGBB，或用 R/G/B 滑杆与不透明度滑杆混色，12 个常用色可一键取值；选中的自定义色会直接显示在该色块上。\n" +
+                "新增两个填充工具：「实框」「实圆」按当前颜色填充实心矩形/实心圆（不描边），颜色带透明度时呈现半透明遮盖，适合压字、打码块、高亮区域。\n" +
+                "填充工具不参与滚轮调线宽（没有线宽概念），滚轮规则保持“只对确实能改的对象生效”。\n" +
+                "工具数字键改为：1 框 2 圆 3 实框 4 实圆 5 箭 6 笔 7 荧 8 马 9 字 0 擦。"),
             new Revision("1.0.4", "2026-12-24",
                 "更新应用图标（选区框改为虚线剪裁边）。\n" +
                 "许可协议升级为 v1.1：个人与公司内部使用长期免费；新增“发布后 5 年内免费商用”窗口（2026-12-24 至 2031-12-23），2031-12-24 起商用需取得作者书面许可；把软件本体当商品卖/付费分发/OEM 始终需单独授权。\n" +

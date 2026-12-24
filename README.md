@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.0.4](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.4/PinOCR.exe)（75,379,268 B）
-- 校验：`SHA256 5f8e2d4b720f112f6c3615c9e50ed4d22b7d4c8d356974c3e1433adc24cdbc0e`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.4/Usage-zhCN.md)
+- 最新版：[Releases · v1.0.5](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.5/PinOCR.exe)（75,383,130 B）
+- 校验：`SHA256 3236cb0e3e9711e4cc0252e22d35738c099e1f450a9482b33d25246da1486139`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.5/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -23,7 +23,7 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 框选贴图 | 全屏冻结后拖出矩形，松手即贴在原位置、原尺寸，置顶显示 |
 | 悬停 / 双击 | 鼠标移到贴图上显示边框，双击关闭该贴图 |
 | 原位识字 | 贴图上右键 → 识别文字；识别结果按原图位置排版，可拖选、单击选行、`Ctrl+A` / `Ctrl+C` |
-| 批注 | 矩形、椭圆、箭头、画笔、荧光笔、马赛克、文字共 8 种；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
+| 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字共 10 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 快捷键 | 默认截图 `F1`、贴剪贴板图片 `F3`、识别剪贴板图片 `Ctrl+Insert`，全部可在「快捷键设置」里手动改 |
 | 托盘常驻 | 托盘菜单含三项功能、快捷键设置、使用说明、关于、退出 |
 

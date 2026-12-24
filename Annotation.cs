@@ -11,6 +11,8 @@ namespace PinOCR
     {
         Rect,
         Ellipse,
+        RectFill,
+        EllipseFill,
         Arrow,
         Pen,
         Highlight,
@@ -164,6 +166,19 @@ namespace PinOCR
                             Math.Max(0.5, shape.Rect.Width / 2), Math.Max(0.5, shape.Rect.Height / 2));
                         break;
                     }
+
+                    // 实心填充：矩形/椭圆都只填色，不描边（颜色里带的透明度直接生效）
+                    case AnnoTool.RectFill:
+                        if (shape.Rect.Width >= 0.5 && shape.Rect.Height >= 0.5)
+                            dc.DrawRectangle(brush, null, shape.Rect);
+                        break;
+
+                    case AnnoTool.EllipseFill:
+                        if (shape.Rect.Width >= 0.5 && shape.Rect.Height >= 0.5)
+                            dc.DrawEllipse(brush, null,
+                                new Point(shape.Rect.X + shape.Rect.Width / 2, shape.Rect.Y + shape.Rect.Height / 2),
+                                Math.Max(0.5, shape.Rect.Width / 2), Math.Max(0.5, shape.Rect.Height / 2));
+                        break;
 
                     case AnnoTool.Arrow:
                         DrawArrow(dc, brush, shape.Start, shape.End, shape.Thickness, shape.LineStyle, shape.ArrowStyle);
