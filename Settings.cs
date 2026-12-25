@@ -151,6 +151,12 @@ namespace PinOCR
         public HotkeySpec Paste { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F3 };
         public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F4 };
 
+        /// <summary>截图完成后是否直接贴到屏幕上。false = 只复制到剪贴板，留给你自己 Ctrl+V。</summary>
+        public bool AutoPinAfterSnip { get; set; } = true;
+
+        /// <summary>新手模式：显示“已贴图”“批注中”这类操作提示。关掉后提示不再弹，界面更干净。</summary>
+        public bool NewbieTips { get; set; } = true;
+
         private static string Dir => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PinOCR");
 
@@ -189,6 +195,12 @@ namespace PinOCR
                         case "ocr":
                             settings.Ocr = HotkeySpec.Parse(value, settings.Ocr);
                             break;
+                        case "autopin":
+                            settings.AutoPinAfterSnip = ParseBool(value, settings.AutoPinAfterSnip);
+                            break;
+                        case "newbie":
+                            settings.NewbieTips = ParseBool(value, settings.NewbieTips);
+                            break;
                     }
                 }
             }
@@ -207,10 +219,14 @@ namespace PinOCR
                 Directory.CreateDirectory(Dir);
                 var lines = new List<string>
                 {
-                    "# 贴图识字快捷键设置；改完存盘重开程序也生效",
+                    "# 贴图识字设置；改完存盘重开程序也生效",
                     "snip=" + Snip.Text,
                     "paste=" + Paste.Text,
-                    "ocr=" + Ocr.Text
+                    "ocr=" + Ocr.Text,
+                    "# autopin=1 截图后直接贴到屏幕；0 只复制到剪贴板（自己 Ctrl+V 到别的软件）",
+                    "autopin=" + (AutoPinAfterSnip ? "1" : "0"),
+                    "# newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净",
+                    "newbie=" + (NewbieTips ? "1" : "0")
                 };
                 File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
             }
@@ -220,7 +236,38 @@ namespace PinOCR
             }
         }
 
-        public Settings Clone() => new Settings { Snip = Snip, Paste = Paste, Ocr = Ocr };
+        public Settings Clone() => new Settings
+        {
+            Snip = Snip,
+            Paste = Paste,
+            Ocr = Ocr,
+            AutoPinAfterSnip = AutoPinAfterSnip,
+            NewbieTips = NewbieTips
+        };
+
+        private static bool ParseBool(string text, bool fallback)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+                return fallback;
+
+            switch (text.Trim().ToLowerInvariant())
+            {
+                case "1":
+                case "true":
+                case "yes":
+                case "on":
+                case "是":
+                    return true;
+                case "0":
+                case "false":
+                case "no":
+                case "off":
+                case "否":
+                    return false;
+                default:
+                    return fallback;
+            }
+        }
     }
 }
 

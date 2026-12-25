@@ -76,6 +76,9 @@
             </Border>
 
             <Border x:Name="HoverBorder" BorderBrush="#3B9EFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False" />
+
+            <!-- 刚贴到屏幕上时四周闪一下高亮框：让人一眼看到图贴在哪，1 秒后淡出 -->
+            <Border x:Name="FlashBorder" BorderBrush="#3B9EFF" BorderThickness="2" Opacity="0" IsHitTestVisible="False" />
         </Grid>
 
         <!-- 第 1 行：批注工具条 —— 在图片**外面**，批注时窗口自动加高，绝不压图片/批注内容 -->

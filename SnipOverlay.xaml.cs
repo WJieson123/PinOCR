@@ -20,13 +20,19 @@ namespace PinOCR
 
         public event Action<Int32Rect> Completed;
 
-        public SnipOverlay(BitmapSource shot, Rectangle monitor, double scale)
+        public SnipOverlay(BitmapSource shot, Rectangle monitor, double scale, bool autoPin = true)
         {
             InitializeComponent();
 
             _shot = shot;
             _monitor = monitor;
             _scale = scale <= 0 ? 1.0 : scale;
+
+            // 新手模式关掉后，顶部这条“拖动框选…”的提示也不显示，截屏时更干净
+            if (!Tips.Enabled)
+                HintBadge.Visibility = Visibility.Collapsed;
+            else if (!autoPin)
+                HintText.Text = "拖动鼠标框选要复制到剪贴板的区域 · 松开即复制 · Esc 或右键取消";
 
             ShotImage.Source = shot;
             Width = monitor.Width / _scale;

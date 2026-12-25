@@ -31,10 +31,10 @@
             <TextBlock x:Name="SizeText" Foreground="White" FontSize="12" FontFamily="Consolas, Segoe UI" />
         </Border>
 
-        <Border Background="#CC1F2328" CornerRadius="5" Padding="14,8" HorizontalAlignment="Center"
+        <Border x:Name="HintBadge" Background="#CC1F2328" CornerRadius="5" Padding="14,8" HorizontalAlignment="Center"
                 VerticalAlignment="Top" Margin="0,30,0,0" IsHitTestVisible="False">
-            <TextBlock Text="拖动鼠标框选要贴到屏幕上的区域 · 松开即贴图 · Esc 或右键取消"
-                       Foreground="White" FontSize="13" FontFamily="Microsoft YaHei UI" />
+            <TextBlock x:Name="HintText" Text="拖动鼠标框选要贴到屏幕上的区域 · 松开即贴图 · Esc 或右键取消"
+                       Foreground="White" FontSize="13" FontFamily="Microsoft YaHei UI" TextWrapping="Wrap" />
         </Border>
     </Grid>
 </Window>

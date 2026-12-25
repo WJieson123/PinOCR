@@ -25,6 +25,8 @@ namespace PinOCR
             SnipBox.Text = _current.Snip.Text;
             PasteBox.Text = _current.Paste.Text;
             OcrBox.Text = _current.Ocr.Text;
+            AutoPinBox.IsChecked = _current.AutoPinAfterSnip;
+            NewbieBox.IsChecked = _current.NewbieTips;
 
             Loaded += (s, e) => SnipBox.Focus();
         }
@@ -74,6 +76,9 @@ namespace PinOCR
             if (HotkeySpec.TryParse(PasteBox.Text, out var paste)) result.Paste = paste;
             if (HotkeySpec.TryParse(OcrBox.Text, out var ocr)) result.Ocr = ocr;
 
+            result.AutoPinAfterSnip = AutoPinBox.IsChecked == true;
+            result.NewbieTips = NewbieBox.IsChecked == true;
+
             return result;
         }
 
@@ -105,6 +110,8 @@ namespace PinOCR
             SnipBox.Text = defaults.Snip.Text;
             PasteBox.Text = defaults.Paste.Text;
             OcrBox.Text = defaults.Ocr.Text;
+            AutoPinBox.IsChecked = defaults.AutoPinAfterSnip;
+            NewbieBox.IsChecked = defaults.NewbieTips;
             StatusText.Text = "已填回默认组合，点「保存并生效」才会真正切换。";
         }
 

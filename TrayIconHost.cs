@@ -12,10 +12,17 @@ namespace PinOCR
         private readonly ToolStripMenuItem _snipItem;
         private readonly ToolStripMenuItem _pasteItem;
         private readonly ToolStripMenuItem _ocrItem;
+        private readonly ToolStripMenuItem _autoPinItem;
+        private readonly ToolStripMenuItem _newbieItem;
+        private readonly Action _toggleAutoPin;
+        private readonly Action _toggleNewbie;
 
-        public TrayIconHost(Action snip, Action paste, Action ocrClipboard, Action settingsAction, Action help, Action about, Action exit, Settings current)
+        public TrayIconHost(Action snip, Action paste, Action ocrClipboard, Action settingsAction, Action help, Action about, Action exit, Settings current,
+            Action toggleAutoPin = null, Action toggleNewbie = null)
         {
             var font = new Font("Microsoft YaHei UI", 9F);
+            _toggleAutoPin = toggleAutoPin;
+            _toggleNewbie = toggleNewbie;
 
             var menu = new ContextMenuStrip { Font = font, ShowImageMargin = false };
             _snipItem = new ToolStripMenuItem("截图并贴图    " + current.Snip.Text, null, (s, e) => snip());
@@ -24,6 +31,24 @@ namespace PinOCR
             menu.Items.Add(_snipItem);
             menu.Items.Add(_pasteItem);
             menu.Items.Add(_ocrItem);
+            menu.Items.Add(new ToolStripSeparator());
+
+            // 两个开关直接放托盘上，随手一切就生效，不用进设置窗口
+            _autoPinItem = new ToolStripMenuItem("截图后直接贴到屏幕", null, (s, e) => _toggleAutoPin?.Invoke())
+            {
+                CheckOnClick = false,
+                Checked = current.AutoPinAfterSnip,
+                ToolTipText = "不勾选 = 截图只复制到剪贴板，方便直接粘到别的软件"
+            };
+            _newbieItem = new ToolStripMenuItem("新手模式（显示操作提示）", null, (s, e) => _toggleNewbie?.Invoke())
+            {
+                CheckOnClick = false,
+                Checked = current.NewbieTips,
+                ToolTipText = "关掉后贴图上的操作提示和快捷键提示都不再弹出"
+            };
+            menu.Items.Add(_autoPinItem);
+            menu.Items.Add(_newbieItem);
+
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("快捷键设置…", null, (s, e) => settingsAction()));
             menu.Items.Add(new ToolStripMenuItem("使用说明", null, (s, e) => help()));
@@ -51,6 +76,15 @@ namespace PinOCR
                 _pasteItem.Text = "贴图：用剪贴板图片    " + pasteShortcut;
             if (_ocrItem != null)
                 _ocrItem.Text = "识别剪贴板图片文字    " + ocrShortcut;
+        }
+
+        /// <summary>两个开关的值变了（托盘点、设置窗口改）以后同步勾选状态。</summary>
+        public void SetFlags(bool autoPinAfterSnip, bool newbieTips)
+        {
+            if (_autoPinItem != null)
+                _autoPinItem.Checked = autoPinAfterSnip;
+            if (_newbieItem != null)
+                _newbieItem.Checked = newbieTips;
         }
 
         private static Icon CreateIcon()
@@ -119,5 +153,6 @@ namespace PinOCR
         }
     }
 }
+
 
 

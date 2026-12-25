@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.6";
+        public const string Version = "1.0.7";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,12 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.0.7", "2026-12-25",
+                "「使用说明」整页重排：不再是挤在一起的纯文本，改为卡片分区 + 表格（三步上手 / 快捷键 / 截图之后 / 贴图窗口 / 批注工具 / 文字识别），并补救键被占用的提示。\n" +
+                "新增「新手模式」（默认开启）：使用说明顶部、设置窗口、托盘菜单三处都能切；关掉后「已贴图」「批注中」这类操作提示和快捷键提示都不再弹，界面更干净，报错提示仍然保留。\n" +
+                "贴图后的提示补第二行：「双击 / Esc 可关闭这张贴图」，避免黄图一直挡在屏幕上。\n" +
+                "新增设置「截图后直接贴到屏幕」：不勾选时截图只进剪贴板、不贴屏，方便直接 Ctrl+V 粘到别的软件；托盘菜单可随手勾选。\n" +
+                "重新贴到屏幕的图片四周会亮起 2px 蓝边，持续 1 秒后 0.45 秒淡出，一眼看清图贴在哪儿。"),
             new Revision("1.0.6", "2026-12-25",
                 "识别剪贴板图片的默认热键由 Ctrl+Insert 改为 F4。\n" +
                 "  · Ctrl+Insert 是 Windows 传统的「复制」快捷键别名，浏览器划词工具、鼠标手势、办公软件都会共用它，一点复制就会把识别功能误唤醒；\n" +

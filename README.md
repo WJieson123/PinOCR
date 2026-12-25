@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.0.5](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.5/PinOCR.exe)（75,383,130 B）
-- 校验：`SHA256 3236cb0e3e9711e4cc0252e22d35738c099e1f450a9482b33d25246da1486139`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.5/Usage-zhCN.md)
+- 最新版：[Releases · v1.0.7](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.7/PinOCR.exe)（75,508,121 B）
+- 校验：`SHA256 0314373660a1af84f6673960273f442c76732c3b9f3cc6f42092202067aecf50`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.7/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -21,11 +21,14 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 功能 | 说明 |
 | --- | --- |
 | 框选贴图 | 全屏冻结后拖出矩形，松手即贴在原位置、原尺寸，置顶显示 |
-| 悬停 / 双击 | 鼠标移到贴图上显示边框，双击关闭该贴图 |
+| 悬停 / 双击 | 鼠标移到贴图上显示边框，双击关闭该贴图；刚贴上去时四周蓝边亮 1 秒后淡出，一眼看到图贴在哪 |
 | 原位识字 | 贴图上右键 → 识别文字；识别结果按原图位置排版，可拖选、单击选行、`Ctrl+A` / `Ctrl+C` |
 | 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字共 10 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 快捷键 | 默认截图 `F1`、贴剪贴板图片 `F3`、识别剪贴板图片 `F4`，全部可在「快捷键设置」里手动改 |
-| 托盘常驻 | 托盘菜单含三项功能、快捷键设置、使用说明、关于、退出 |
+| 截图后行为 | 可选择截完直接贴到屏幕（默认）或只复制到剪贴板不贴屏，方便直接粘到别的软件 |
+| 新手模式 | 默认开启，显示操作提示；关掉后提示不再弹、界面更干净（报错提示仍会显示） |
+| 使用说明 | 应用内独立窗口，分区 + 表格排版：三步上手 / 快捷键 / 截图之后 / 贴图窗口 / 批注工具 / 文字识别 |
+| 托盘常驻 | 托盘菜单含三项功能、两个开关、「快捷键与设置…」、使用说明、关于、退出 |
 
 ## 运行要求
 
@@ -76,3 +79,4 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## 联系
 
 作者：WJieson　邮箱：WJieson@163.com（商用授权、问题反馈均可用此邮箱）
+

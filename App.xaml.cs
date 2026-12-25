@@ -46,6 +46,7 @@ namespace PinOCR
                 new RoutedEventHandler((s, e) => AppIcon.Apply(s as Window)));
 
             _settings = Settings.Load();
+            Tips.Enabled = _settings.NewbieTips;
 
             // 用户设的热键优先；如果被别的程序占用，截图热键退回到候选列表，其余给提示
             if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
@@ -59,7 +60,8 @@ namespace PinOCR
                 Log.Write("hotkey auto-switched to snip=" + _settings.Snip.Text + " ocr=" + _settings.Ocr.Text);
             }
 
-            _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings);
+            _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings,
+                ToggleAutoPin, ToggleNewbieTips);
 
             // 命令行：--pin <图片路径> / --ocr <图片路径>，便于自动化验证
             HandleCommandLine(e.Args);
@@ -163,14 +165,18 @@ namespace PinOCR
             if (RegisterAll(next, false, out var error) && string.IsNullOrEmpty(error))
             {
                 _settings = next;
+                Tips.Enabled = next.NewbieTips;
                 next.Save();
                 _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text);
+                _tray?.SetFlags(next.AutoPinAfterSnip, next.NewbieTips);
                 _hotkeyNotes.Clear();
                 return null;
             }
 
             RegisterAll(previous, true, out _);
+            Tips.Enabled = previous.NewbieTips;
             _tray?.SetShortcuts(_snipShortcut, previous.Paste.Text, previous.Ocr.Text);
+            _tray?.SetFlags(previous.AutoPinAfterSnip, previous.NewbieTips);
             return error ?? "热键注册失败，请换一个组合。";
         }
 
@@ -233,7 +239,7 @@ namespace PinOCR
                 var scale = Native.GetScaleForPoint(cursor);
                 var shot = ScreenCapture.Capture(monitor);
 
-                var overlay = new SnipOverlay(shot, monitor, scale);
+                var overlay = new SnipOverlay(shot, monitor, scale, _settings.AutoPinAfterSnip);
 
                 // 截图期间临时独占 Esc：overlay 常常拿不到键盘焦点（热键唤起、无边框置顶窗口），
                 // 靠窗体的 PreviewKeyDown 收不到，这里用全局热键保证 Esc 一定能取消。
@@ -263,9 +269,25 @@ namespace PinOCR
                         physical.Height);
 
                     var cropped = ScreenCapture.Crop(shot, relative);
-                    TrySetClipboardImage(cropped);
-                    PinImage(cropped, physical.X, physical.Y);
-                    Toast.Show("已贴图，鼠标停上去右键即可识别文字", physical.X, physical.Y);
+                    var copied = TrySetClipboardImage(cropped);
+
+                    // 设置里可以选择“截完只进剪贴板、不自动贴屏”（截图给别的软件用时更方便）
+                    if (_settings.AutoPinAfterSnip)
+                    {
+                        PinImage(cropped, physical.X, physical.Y);
+                        Tips.Show(copied
+                                ? "已贴图，鼠标停上去右键即可识别文字、圈画批注\n双击 / Esc 可关闭这张贴图"
+                                : "已贴图（剪贴板被占用，未复制），鼠标停上去右键可识别文字\n双击 / Esc 可关闭这张贴图",
+                            physical.X, physical.Y);
+                    }
+                    else
+                    {
+                        // 只复制模式：这是“功能反馈”而不是教学提示，新手模式关掉也照常显示一句
+                        Toast.Show(copied
+                                ? "已复制到剪贴板，Ctrl+V 粘贴到目标软件\n想直接贴到屏幕就按 " + _settings.Paste.Text
+                                : "截图失败：剪贴板被其他程序占用，稍等再试一次",
+                            physical.X, physical.Y);
+                    }
                 };
 
                 overlay.Show();
@@ -332,26 +354,41 @@ namespace PinOCR
 
         private void ShowHelp()
         {
-            var text =
-                "贴图识字　v" + AboutInfo.Version + "\n\n" +
-                "常用操作（热键都能自己改：托盘菜单 → 快捷键设置）\n" +
-                "  " + _snipShortcut + "　框选截图并贴到屏幕上\n" +
-                "  " + _settings.Paste.Text + "　　把剪贴板里的图片贴到屏幕上\n" +
-                "  " + _settings.Ocr.Text + "　　直接识别剪贴板图片里的文字\n\n" +
-                "贴图窗口上\n" +
-                "  鼠标停到图片上　出现蓝色细边框\n" +
-                "  右键　　　　　　菜单里选「文字识别（OCR）」，识别结果直接标在图片原位\n" +
-                "  识别模式下　　　在图上拖动框选要复制的文字，单击选一整行，Esc/右键 退出\n" +
-                "  滚轮　　　　　　放大 / 缩小\n" +
-                "  左键拖动　　　　移动位置\n" +
-                "  双击 / Esc　　　关闭这张贴图\n" +
-                "  右键 → 关于…　　版本、作者、许可协议、修订记录\n\n" +
-                "识别用的是 Windows 自带的离线 OCR，不联网、不上传图片。";
+            var window = new HelpWindow(_settings, SetNewbieTips, ShowHotkeySettings, ShowAbout, _hotkeyNotes)
+            {
+                Owner = null
+            };
+            window.ShowDialog();
+        }
 
-            if (_hotkeyNotes.Count > 0)
-                text += "\n\n注意：以下快捷键被别的程序占用，未生效\n  " + string.Join("\n  ", _hotkeyNotes);
+        /// <summary>新手模式开关：托盘、使用说明里的勾选框、设置窗口共用这一个落点。</summary>
+        private void SetNewbieTips(bool enabled)
+        {
+            if (_settings.NewbieTips == enabled)
+                return;
 
-            MessageBox.Show(text, "贴图识字 · 使用说明", MessageBoxButton.OK, MessageBoxImage.Information);
+            _settings.NewbieTips = enabled;
+            Tips.Enabled = enabled;
+            _settings.Save();
+            _tray?.SetFlags(_settings.AutoPinAfterSnip, enabled);
+        }
+
+        private void ToggleNewbieTips()
+        {
+            SetNewbieTips(!_settings.NewbieTips);
+            Toast.Show(_settings.NewbieTips
+                ? "新手模式已开：贴图、批注时会显示操作提示"
+                : "新手模式已关：不再弹操作提示，报错提示照旧");
+        }
+
+        private void ToggleAutoPin()
+        {
+            _settings.AutoPinAfterSnip = !_settings.AutoPinAfterSnip;
+            _settings.Save();
+            _tray?.SetFlags(_settings.AutoPinAfterSnip, _settings.NewbieTips);
+            Toast.Show(_settings.AutoPinAfterSnip
+                ? "截图后会直接贴到屏幕"
+                : "截图后只进剪贴板，不再自动贴屏；想贴屏按 " + _settings.Paste.Text);
         }
 
         private void ShowAbout()

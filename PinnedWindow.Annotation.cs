@@ -232,6 +232,13 @@ namespace PinOCR
 
         private void ShowAnnoHint(string text)
         {
+            // 新手模式关掉后，这类“教你怎么用”的提示不再显示（工具条本身已经说明有批注功能）
+            if (!Tips.Enabled)
+            {
+                TextHint.Visibility = Visibility.Collapsed;
+                return;
+            }
+
             TextHintText.Text = text;
             TextHint.Visibility = Visibility.Visible;
             TextHint.BeginAnimation(UIElement.OpacityProperty, null);

@@ -55,6 +55,57 @@ namespace PinOCR
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             ApplyLayout();
+            PlayPinFlash();
+        }
+
+        /// <summary>贴上来先亮一圈蓝边（2px），停 1 秒后淡出，之后不再出现。</summary>
+        private void PlayPinFlash()
+        {
+            if (FlashBorder == null)
+                return;
+
+            FlashBorder.Visibility = Visibility.Visible;
+            FlashBorder.Opacity = 1;
+
+            // 用 DispatcherTimer 计时而不是动画的 BeginTime：远程桌面/无渲染时动画时钟可能不走，
+            // 那样边框会一直亮着。计时器一定会到点，淡出只是“好看一点”，失败就直接隐藏。
+            var hold = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
+            hold.Tick += (s, e) =>
+            {
+                hold.Stop();
+                FadeOutPinFlash();
+            };
+            hold.Start();
+        }
+
+        private void FadeOutPinFlash()
+        {
+            var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(400))
+            {
+                EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+            };
+
+            fade.Completed += (s, e) => HidePinFlash();
+            FlashBorder.BeginAnimation(OpacityProperty, fade);
+
+            // 兜底：动画没跑起来也要收掉高亮，绝不留下一条常亮的框
+            var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            guard.Tick += (s, e) =>
+            {
+                guard.Stop();
+                HidePinFlash();
+            };
+            guard.Start();
+        }
+
+        private void HidePinFlash()
+        {
+            if (FlashBorder == null)
+                return;
+
+            FlashBorder.BeginAnimation(OpacityProperty, null);
+            FlashBorder.Opacity = 0;
+            FlashBorder.Visibility = Visibility.Collapsed;
         }
 
         /// <summary>按当前缩放比摆好窗口：DIP 尺寸给 WPF，物理像素尺寸/位置交给 SetWindowPos，避免高分屏下错位。</summary>
