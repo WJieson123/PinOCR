@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.0.8](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.8/PinOCR.exe)（75,514,868 B）
-- 校验：`SHA256 9DA1E398148FB66FDE9A2D935091F41A609BCC77B28D109635C8EDF33648F08A`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.8/Usage-zhCN.md)
+- 最新版：[Releases · v1.0.9](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.0.9/PinOCR.exe)（75,516,023 B）
+- 校验：`SHA256 275DAD62CFF99EACFCBA4CF1CBD117D1AA67E2C3BA7EB7FE4340613FB9B4262A`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.0.9/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 

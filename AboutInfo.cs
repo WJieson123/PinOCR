@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.8";
+        public const string Version = "1.0.9";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,13 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.0.9", "2026-12-25",
+                "修滚动截图「滚轮滚了、右边一直不拼接」——根因是拼接比对方向写反了：\n" +
+                "  · 原来拿「新帧的第 r+shift 行」去比「旧帧的第 r 行」，方向正好反过来，只有画面上下高度重复（文字行距成倍数）时才会碰巧对上，真实内容一滚就认不出来；\n" +
+                "  · 现在改成「新帧第 r 行」比「旧帧第 r+shift 行」，内容上移多少像素就出多少分，位移正确时误差为 0；\n" +
+                "  · 拼接识别也改成亮度粗网格 + 细网格两轮比对，容忍浏览器平滑滚动/亚像素渲染的轻微模糊，3 px 以上的小步也能认。\n" +
+                "选区框和预览面板都不再抢焦点（ShowActivated = false）：原来预览一出现就把当前窗口抢走，某些软件失焦后不吃悬停滚轮，画面根本没动。\n" +
+                "两种失败分开提示：画面完全没动 → 「滚轮没让底下的软件滚动，先点一下要滚的窗口」；鼠标在框外 → 「把鼠标移到蓝框里面再滚」；画面在动但认不出 → 「放慢一点，一次滚一格」。"),
             new Revision("1.0.8", "2026-12-25",
                 "新增「滚动截图」：贴图上右键 → 「滚动截图（滚轮拼接成长图）」，原贴图取消、原地出现选区框；鼠标放进框里滚轮下滚，右边预览面板实时拼接变长，越长越完整。\n" +
                 "  · 选区框对鼠标完全透明（不吃滚轮），框和遮罩只画在选区外侧，滚轮直接落到下面的软件里，由它自己滚动；\n" +
@@ -211,4 +218,5 @@ namespace PinOCR
         }
     }
 }
+
 

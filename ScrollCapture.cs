@@ -37,8 +37,9 @@ namespace PinOCR
 
         private const int MaxTotalHeight = 20000;
         private const int PollMs = 250;
+        private const int MinShift = 3;              // 小于 3 px 的抖动当噪声
         private const int MaxShiftPixels = 512;      // 单次能识别的最大滚动距离
-        private const double MatchTolerance = 9.0;   // 平均通道差，超过就当没对上
+        private const double MinScoreFloor = 4.0;    // 分数绝对下限（画面很干净时用）
 
         internal static ScrollCapture Start(Rectangle physicalRegion)
         {
@@ -116,7 +117,15 @@ namespace PinOCR
             {
                 _idleTicks++;
                 if (_idleTicks == 8 && _segments.Count <= 1)
-                    _preview.SetHint("没检测到滚动。把鼠标放到框里，用滚轮往下滚就行。");
+                {
+                    var cursor = Native.GetCursorPosition();
+                    var inside = _region.Contains(cursor.X, cursor.Y);
+                    _preview.SetHint(inside
+                        ? "框里的画面一直没动：滚轮没让底下的软件滚动。先点一下要滚的那个窗口（让它变成当前窗口），再把鼠标移回框里滚。"
+                        : "鼠标现在在框外面（是不是滚在右边这块面板上？）——把鼠标移到蓝框里面，再滚轮。");
+                    Log.Write("scroll idle: 8 ticks, frames identical, inside=" + inside
+                        + " cursor=" + cursor.X + "," + cursor.Y + " region=" + _region);
+                }
                 return;
             }
 
@@ -129,6 +138,8 @@ namespace PinOCR
             {
                 if (_missTicks++ < 5)
                     Log.Write("scroll miss: shift=" + shift + " score=" + score.ToString("F1"));
+                else if (_missTicks == 6)
+                    _preview.SetHint("画面在动，但没认出滚动距离。放慢一点，一次滚一格试试（别一下滚过一整屏）。");
                 Remember(bytes, stride, width, height);
                 return;
             }
@@ -168,59 +179,97 @@ namespace PinOCR
 
         /// <summary>
         /// 在新帧里找出“旧画面整体上移了多少像素”。找到返回位移（>0），找不到返回 -1。
-        /// 用抽行抽列的逐像素差打分：真正对齐时差接近 0，错位一格就会明显变大，
-        /// 所以即使文字行行长得一样也不会误配。
+        /// 用亮度抽样比对：先在粗网格上给每个位移打分，再对最像的几个做细网格复核。
+        /// 用亮度（而不是原始 RGB）比对，是为了容忍浏览器平滑滚动/亚像素渲染带来的轻微模糊。
         /// </summary>
         private int FindShift(byte[] current, int stride, int width, int height, out double bestScore)
         {
             bestScore = 999;
             var maxShift = Math.Min(MaxShiftPixels, height - 40);
-            if (maxShift < 6)
+            if (maxShift < MinShift)
                 return -1;
 
-            var best = -1;
-            for (var shift = 6; shift <= maxShift; shift++)
+            // 第一轮：粗网格，行步长 6、列步长 24
+            var coarse = new List<KeyValuePair<double, int>>();
+            for (var shift = MinShift; shift <= maxShift; shift++)
             {
-                var rows = height - shift;             // 两帧重叠的行数
-                long diff = 0;
-                long count = 0;
+                var score = ScoreShift(current, stride, height, shift, 6, 24);
+                if (score >= 0)
+                    coarse.Add(new KeyValuePair<double, int>(score, shift));
+            }
 
-                for (var r = 0; r < rows; r += 5)
-                {
-                    var aOff = (r + shift) * stride;   // 新帧
-                    var bOff = r * stride;             // 旧帧
-                    for (var x = 0; x < stride; x += 16)
-                    {
-                        diff += Math.Abs(current[aOff + x] - _prev[bOff + x]);
-                        diff += Math.Abs(current[aOff + x + 1] - _prev[bOff + x + 1]);
-                        diff += Math.Abs(current[aOff + x + 2] - _prev[bOff + x + 2]);
-                        count += 3;
-                    }
-                }
+            if (coarse.Count == 0)
+                return -1;
 
-                if (count == 0)
+            // 用“错位时的典型差值”当基准：真正对齐的分数要明显低于它才算认出来，
+            // 这样在一片空白、淡色文字、模糊截图等不同画面上都能自适应。
+            var all = new List<double>(coarse.Count);
+            foreach (var kv in coarse)
+                all.Add(kv.Key);
+            all.Sort();
+            var median = all[all.Count / 2];
+            var threshold = Math.Max(MinScoreFloor, median * 0.5);
+
+            coarse.Sort((a, b) => a.Key.CompareTo(b.Key));
+
+            // 第二轮：对最像的 6 个位移做细网格复核（行步长 2、列步长 8）
+            var best = -1;
+            var limit = Math.Min(6, coarse.Count);
+            for (var i = 0; i < limit; i++)
+            {
+                var shift = coarse[i].Value;
+                var score = ScoreShift(current, stride, height, shift, 2, 8);
+                if (score < 0)
                     continue;
 
-                var score = (double)diff / count;
-                if (score < bestScore - 0.001)
+                if (score < bestScore)
                 {
                     bestScore = score;
                     best = shift;
                 }
-                else if (score < bestScore + 0.001 && shift > best)
+            }
+
+            if (best > 0 && bestScore <= threshold)
+                return best;
+
+            // 细网格没过的，退一步用粗网格最好那个
+            if (coarse[0].Key <= threshold * 1.3)
+            {
+                bestScore = coarse[0].Key;
+                return coarse[0].Value;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// 某个位移下的平均亮度差：新帧的第 r 行应该等于旧帧的第 r+shift 行
+        /// （内容整体上移了 shift 行，新帧底部 shift 行是刚露出来的）。
+        /// 两帧重叠区域太小返回 -1。
+        /// </summary>
+        private double ScoreShift(byte[] current, int stride, int height, int shift, int rowStep, int colStep)
+        {
+            var rows = height - shift;
+            if (rows < 30)
+                return -1;
+
+            long diff = 0;
+            long count = 0;
+
+            for (var r = 0; r < rows; r += rowStep)
+            {
+                var aOff = r * stride;                 // 新帧（上面那截，和旧帧内容重复的部分）
+                var bOff = (r + shift) * stride;        // 旧帧（同内容，位置靠下 shift 行）
+                for (var x = 0; x < stride - 3; x += colStep)
                 {
-                    // 分数一样时取更大的位移（多拼一点，少留重复）
-                    best = shift;
+                    var la = (current[aOff + x] * 28 + current[aOff + x + 1] * 151 + current[aOff + x + 2] * 77) >> 8;
+                    var lb = (_prev[bOff + x] * 28 + _prev[bOff + x + 1] * 151 + _prev[bOff + x + 2] * 77) >> 8;
+                    diff += Math.Abs(la - lb);
+                    count++;
                 }
             }
 
-            if (bestScore > MatchTolerance)
-            {
-                bestScore = bestScore;
-                return -1;
-            }
-
-            return best;
+            return count == 0 ? -1 : (double)diff / count;
         }
 
         private static byte[] ToBytes(BitmapSource source, out int stride)

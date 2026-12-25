@@ -28,6 +28,7 @@ namespace PinOCR
             Background = Brushes.Transparent;
             Topmost = true;
             ShowInTaskbar = false;
+            ShowActivated = false;          // 绝不抢焦点：底下那个窗口要保持“当前窗口”状态，滚轮才会真的滚
             ResizeMode = ResizeMode.NoResize;
             Focusable = false;
             IsHitTestVisible = false;
@@ -141,6 +142,7 @@ namespace PinOCR
             Background = Brushes.Transparent;
             Topmost = true;
             ShowInTaskbar = false;
+            ShowActivated = false;          // 同样不抢焦点；点一下面板才激活（用于 Esc）
             ResizeMode = ResizeMode.NoResize;
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
             SnapsToDevicePixels = true;
@@ -276,6 +278,12 @@ namespace PinOCR
                     _owner.Close();
                     e.Handled = true;
                 }
+            };
+
+            // 面板默认不抢焦点；点一下才激活，之后 Esc 才有效（按钮本身点击即用）
+            MouseLeftButtonDown += (s, e) =>
+            {
+                try { Activate(); } catch { }
             };
         }
 
