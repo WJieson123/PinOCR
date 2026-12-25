@@ -18,6 +18,7 @@ namespace PinOCR
         private readonly List<string> _hotkeyNotes = new List<string>();
         private string _snipShortcut = "托盘菜单";
         private bool _autoSnipChanged;
+        private bool _autoOcrChanged;
         private int _pasteCount;
 
         protected override void OnStartup(StartupEventArgs e)
@@ -50,11 +51,12 @@ namespace PinOCR
             if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
                 _hotkeyNotes.Add(error);
 
-            if (_autoSnipChanged)
+            if (_autoSnipChanged || _autoOcrChanged)
             {
                 _autoSnipChanged = false;
+                _autoOcrChanged = false;
                 _settings.Save();
-                Log.Write("hotkey auto-switched to " + _settings.Snip.Text);
+                Log.Write("hotkey auto-switched to snip=" + _settings.Snip.Text + " ocr=" + _settings.Ocr.Text);
             }
 
             _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings);
@@ -115,7 +117,36 @@ namespace PinOCR
             if (!_hotkeys.Register(settings.Paste.Modifiers, settings.Paste.VirtualKey, "贴图 " + settings.Paste.Text, PasteFromClipboard))
                 error = Append(error, "贴图热键「" + settings.Paste.Text + "」已被其他程序占用。");
 
-            if (!_hotkeys.Register(settings.Ocr.Modifiers, settings.Ocr.VirtualKey, "识别剪贴板图片 " + settings.Ocr.Text, OcrClipboard))
+            var ocrOk = _hotkeys.Register(settings.Ocr.Modifiers, settings.Ocr.VirtualKey,
+                "识别剪贴板图片 " + settings.Ocr.Text, OcrClipboard);
+
+            // 识别热键同样允许在启动时自动退让一次：F4 这类单键很容易被输入法/办公软件占住
+            if (!ocrOk && snipFallback)
+            {
+                var ocrCandidates = new List<HotkeySpec>
+                {
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.O },
+                    new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F5 },
+                    new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F6 },
+                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.I }
+                };
+
+                foreach (var candidate in ocrCandidates)
+                {
+                    if (candidate.Text == settings.Ocr.Text)
+                        continue;
+
+                    if (_hotkeys.Register(candidate.Modifiers, candidate.VirtualKey, "识别剪贴板图片 " + candidate.Text, OcrClipboard))
+                    {
+                        ocrOk = true;
+                        settings.Ocr = candidate;
+                        _autoOcrChanged = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!ocrOk)
                 error = Append(error, "识别热键「" + settings.Ocr.Text + "」已被其他程序占用。");
 
             return snipOk;

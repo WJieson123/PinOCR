@@ -101,18 +101,57 @@ namespace PinOCR
             var authorRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             authorRow.Children.Add(new TextBlock
             {
-                Text = "作者 " + AboutInfo.Author,
+                Text = "作者 ",
                 FontSize = 12.5,
-                Foreground = TextBrush
+                Foreground = TextBrush,
+                VerticalAlignment = VerticalAlignment.Center
             });
+
+            // 作者名可点：弹出赞赏码（自愿赞助，不影响授权）
+            var author = new TextBlock
+            {
+                Text = AboutInfo.Author,
+                FontSize = 12.5,
+                Foreground = TextBrush,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "点一下看赞赏码（自愿赞助，不影响任何功能与授权）",
+                VerticalAlignment = VerticalAlignment.Center,
+                TextDecorations = TextDecorations.Underline
+            };
+            author.MouseLeftButtonUp += (s, e) => ShowDonate();
+            authorRow.Children.Add(author);
+
+            // 名字后面挂一个「赞赏」小标签，比纯下划线更容易被发现，也说明这一下是干嘛的
+            var donateTag = new Border
+            {
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(6, 1, 6, 1),
+                CornerRadius = new CornerRadius(3),
+                BorderThickness = new Thickness(1),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x3A)),
+                Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xF6, 0xE6)),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "点一下看赞赏码（自愿赞助，不影响任何功能与授权）",
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock
+                {
+                    Text = "赞赏",
+                    FontSize = 11.5,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0x6A, 0x00))
+                }
+            };
+            donateTag.MouseLeftButtonUp += (s, e) => ShowDonate();
+            authorRow.Children.Add(donateTag);
+
             var mail = new TextBlock
             {
-                Text = "　" + AboutInfo.Email,
+                Text = "　·　" + AboutInfo.Email,
                 FontSize = 12.5,
                 Foreground = AccentBrush,
                 Cursor = System.Windows.Input.Cursors.Hand,
                 ToolTip = "点一下复制邮箱",
-                TextDecorations = TextDecorations.Underline
+                TextDecorations = TextDecorations.Underline,
+                VerticalAlignment = VerticalAlignment.Center
             };
             mail.MouseLeftButtonUp += (s, e) => CopyText(AboutInfo.Email, "作者邮箱已复制");
             authorRow.Children.Add(mail);
@@ -298,6 +337,13 @@ namespace PinOCR
 
             button.Click += click;
             return button;
+        }
+
+        /// <summary>点作者名/「赞赏」标签：弹出赞赏码。</summary>
+        private void ShowDonate()
+        {
+            var donate = new DonateWindow { Owner = this };
+            donate.ShowDialog();
         }
 
         private static void CopyText(string text, string doneMessage)

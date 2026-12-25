@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.5";
+        public const string Version = "1.0.6";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,12 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.0.6", "2026-12-25",
+                "识别剪贴板图片的默认热键由 Ctrl+Insert 改为 F4。\n" +
+                "  · Ctrl+Insert 是 Windows 传统的「复制」快捷键别名，浏览器划词工具、鼠标手势、办公软件都会共用它，一点复制就会把识别功能误唤醒；\n" +
+                "  · 识别热键若被别的程序占用，启动时会依次退让到 Ctrl+Alt+O / F5 / F6 / Ctrl+Alt+I，并把实际生效的组合写回设置。\n" +
+                "「关于」窗口里的作者名改为可点击：弹出赞赏码（支付宝），可一键复制作者邮箱。\n" +
+                "赞赏码作为程序集资源编进 exe，单文件版不依赖任何外部图片文件；赞助完全自愿，不影响功能、不改变许可协议。"),
             new Revision("1.0.5", "2026-12-24",
                 "批注颜色扩充：常用色从 6 色扩到 12 色（新增橙、青、靛、紫、品红、白），白/黑/灰都有了。\n" +
                 "新增「更多颜色」入口：工具条末尾的彩虹块打开自定义颜色面板，可直接填 #RRGGBB，或用 R/G/B 滑杆与不透明度滑杆混色，12 个常用色可一键取值；选中的自定义色会直接显示在该色块上。\n" +

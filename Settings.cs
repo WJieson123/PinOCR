@@ -144,10 +144,12 @@ namespace PinOCR
     /// <summary>用户设置：三个热键，存 %APPDATA%\PinOCR\settings.ini。</summary>
     internal sealed class Settings
     {
-        // 默认：F1 截图并贴图、F3 贴剪贴板图片、Ctrl+Insert 识别剪贴板图片
+        // 默认：F1 截图并贴图、F3 贴剪贴板图片、F4 识别剪贴板图片
+        // （识别键原先用 Ctrl+Insert，那正是 Windows 传统的「复制」别名，浏览器、划词工具、
+        //   鼠标手势都会共用它，结果一点复制就把识别功能唤起来，故改成 F4）
         public HotkeySpec Snip { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F1 };
         public HotkeySpec Paste { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F3 };
-        public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL, VirtualKey = Keys.Insert };
+        public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F4 };
 
         private static string Dir => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PinOCR");

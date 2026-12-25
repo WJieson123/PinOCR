@@ -14,9 +14,14 @@
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <AssemblyTitle>贴图识字</AssemblyTitle>
     <Product>贴图识字</Product>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <Copyright>Copyright (c) 2026 WJieson</Copyright>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 赞赏收款码：编进程序集资源，exe 单文件分发时不依赖外部图片 -->
+    <Resource Include="docs\donate\alipay.png" />
+  </ItemGroup>
 
 </Project>
