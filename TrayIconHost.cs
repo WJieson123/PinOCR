@@ -12,12 +12,13 @@ namespace PinOCR
         private readonly ToolStripMenuItem _snipItem;
         private readonly ToolStripMenuItem _pasteItem;
         private readonly ToolStripMenuItem _ocrItem;
+        private readonly ToolStripMenuItem _autoShotItem;
         private readonly ToolStripMenuItem _autoPinItem;
         private readonly ToolStripMenuItem _newbieItem;
         private readonly Action _toggleAutoPin;
         private readonly Action _toggleNewbie;
 
-        public TrayIconHost(Action snip, Action paste, Action ocrClipboard, Action settingsAction, Action help, Action about, Action exit, Settings current,
+        public TrayIconHost(Action snip, Action paste, Action ocrClipboard, Action autoShot, Action settingsAction, Action help, Action about, Action exit, Settings current,
             Action toggleAutoPin = null, Action toggleNewbie = null)
         {
             var font = new Font("Microsoft YaHei UI", 9F);
@@ -28,9 +29,14 @@ namespace PinOCR
             _snipItem = new ToolStripMenuItem("截图并贴图    " + current.Snip.Text, null, (s, e) => snip());
             _pasteItem = new ToolStripMenuItem("贴图：用剪贴板图片    " + current.Paste.Text, null, (s, e) => paste());
             _ocrItem = new ToolStripMenuItem("识别剪贴板图片文字    " + current.Ocr.Text, null, (s, e) => ocrClipboard());
+            _autoShotItem = new ToolStripMenuItem("自动截图    " + current.AutoSnip.Text, null, (s, e) => autoShot())
+            {
+                ToolTipText = "按一下开始连拍、再按一下停；间隔/张数/保存目录在「快捷键与设置」里改"
+            };
             menu.Items.Add(_snipItem);
             menu.Items.Add(_pasteItem);
             menu.Items.Add(_ocrItem);
+            menu.Items.Add(_autoShotItem);
             menu.Items.Add(new ToolStripSeparator());
 
             // 两个开关直接放托盘上，随手一切就生效，不用进设置窗口
@@ -68,7 +74,7 @@ namespace PinOCR
         }
 
         /// <summary>热键改了以后刷新托盘菜单上显示的组合。</summary>
-        public void SetShortcuts(string snipShortcut, string pasteShortcut, string ocrShortcut)
+        public void SetShortcuts(string snipShortcut, string pasteShortcut, string ocrShortcut, string autoShotShortcut)
         {
             if (_snipItem != null)
                 _snipItem.Text = "截图并贴图    " + snipShortcut;
@@ -76,6 +82,8 @@ namespace PinOCR
                 _pasteItem.Text = "贴图：用剪贴板图片    " + pasteShortcut;
             if (_ocrItem != null)
                 _ocrItem.Text = "识别剪贴板图片文字    " + ocrShortcut;
+            if (_autoShotItem != null)
+                _autoShotItem.Text = "自动截图    " + autoShotShortcut;
         }
 
         /// <summary>两个开关的值变了（托盘点、设置窗口改）以后同步勾选状态。</summary>
@@ -153,6 +161,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

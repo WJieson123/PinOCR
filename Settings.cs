@@ -151,14 +151,36 @@ namespace PinOCR
         public HotkeySpec Paste { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F3 };
         public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F4 };
 
+        /// <summary>定时自动截图：按一下开始连拍，按第二下停。</summary>
+        public HotkeySpec AutoSnip { get; set; } = new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL, VirtualKey = Keys.F1 };
+
+        /// <summary>自动截图保存目录；留空 = exe 所在目录。</summary>
+        public string AutoShotFolder { get; set; } = string.Empty;
+
+        /// <summary>自动截图间隔（秒），最小 1。</summary>
+        public int AutoShotIntervalSeconds { get; set; } = 1;
+
+        /// <summary>自动截图张数，1~999。</summary>
+        public int AutoShotCount { get; set; } = 10;
+
         /// <summary>截图完成后是否直接贴到屏幕上。false = 只复制到剪贴板，留给你自己 Ctrl+V。</summary>
         public bool AutoPinAfterSnip { get; set; } = true;
 
         /// <summary>新手模式：显示“已贴图”“批注中”这类操作提示。关掉后提示不再弹，界面更干净。</summary>
         public bool NewbieTips { get; set; } = true;
 
-        private static string Dir => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PinOCR");
+        private static string Dir
+        {
+            get
+            {
+                // 自动化测试用：指定 PINOCR_APPDATA 就把设置挪到那儿，绝不碰用户真实配置
+                var over = Environment.GetEnvironmentVariable("PINOCR_APPDATA");
+                if (!string.IsNullOrWhiteSpace(over))
+                    return over;
+
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PinOCR");
+            }
+        }
 
         private static string FilePath => Path.Combine(Dir, "settings.ini");
 
@@ -201,6 +223,18 @@ namespace PinOCR
                         case "newbie":
                             settings.NewbieTips = ParseBool(value, settings.NewbieTips);
                             break;
+                        case "autosnip":
+                            settings.AutoSnip = HotkeySpec.Parse(value, settings.AutoSnip);
+                            break;
+                        case "autoshotdir":
+                            settings.AutoShotFolder = value;
+                            break;
+                        case "autoshotinterval":
+                            settings.AutoShotIntervalSeconds = ParseInt(value, settings.AutoShotIntervalSeconds, 1, 3600);
+                            break;
+                        case "autoshotcount":
+                            settings.AutoShotCount = ParseInt(value, settings.AutoShotCount, 1, 999);
+                            break;
                     }
                 }
             }
@@ -226,7 +260,12 @@ namespace PinOCR
                     "# autopin=1 截图后直接贴到屏幕；0 只复制到剪贴板（自己 Ctrl+V 到别的软件）",
                     "autopin=" + (AutoPinAfterSnip ? "1" : "0"),
                     "# newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净",
-                    "newbie=" + (NewbieTips ? "1" : "0")
+                    "newbie=" + (NewbieTips ? "1" : "0"),
+                    "# 定时自动截图：热键、保存目录（留空 = exe 所在目录）、间隔秒数、张数",
+                    "autosnip=" + AutoSnip.Text,
+                    "autoshotdir=" + (AutoShotFolder ?? string.Empty),
+                    "autoshotinterval=" + Math.Max(1, AutoShotIntervalSeconds),
+                    "autoshotcount=" + Math.Max(1, Math.Min(999, AutoShotCount))
                 };
                 File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
             }
@@ -242,8 +281,20 @@ namespace PinOCR
             Paste = Paste,
             Ocr = Ocr,
             AutoPinAfterSnip = AutoPinAfterSnip,
-            NewbieTips = NewbieTips
+            NewbieTips = NewbieTips,
+            AutoSnip = AutoSnip,
+            AutoShotFolder = AutoShotFolder,
+            AutoShotIntervalSeconds = AutoShotIntervalSeconds,
+            AutoShotCount = AutoShotCount
         };
+
+        private static int ParseInt(string text, int fallback, int min, int max)
+        {
+            if (!int.TryParse(text, out var value))
+                return fallback;
+
+            return Math.Max(min, Math.Min(max, value));
+        }
 
         private static bool ParseBool(string text, bool fallback)
         {

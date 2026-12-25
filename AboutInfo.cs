@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.7";
+        public const string Version = "1.0.8";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,14 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.0.8", "2026-12-25",
+                "新增「滚动截图」：贴图上右键 → 「滚动截图（滚轮拼接成长图）」，原贴图取消、原地出现选区框；鼠标放进框里滚轮下滚，右边预览面板实时拼接变长，越长越完整。\n" +
+                "  · 选区框对鼠标完全透明（不吃滚轮），框和遮罩只画在选区外侧，滚轮直接落到下面的软件里，由它自己滚动；\n" +
+                "  · 靠逐帧比对画面滑动的像素数来拼接，只把新露出来的那几行接上去，文字再密也不会拼错、不会重影；\n" +
+                "  · 预览面板底部三个按钮：确认贴图（把长图贴回屏幕上）/ 保存…（存成 PNG）/ 取消，Esc 也能退出。\n" +
+                "新增「定时自动截图」：设置窗口新增保存文件夹（留空 = 软件所在文件夹）、间隔秒数（默认 1 秒）、张数（默认 10 张）；托盘菜单「识别剪贴板图片文字」下面新增「自动截图」。\n" +
+                "  · 默认热键 Ctrl+F1 开始，再按一次停止；占用时依次退让到 Ctrl+Alt+F1 / F7 / Ctrl+Alt+F7；\n" +
+                "  · 文件按「自动截图_年月日_时分秒_毫秒.png」命名，拍满张数自动停，结束时提示存在哪个文件夹。"),
             new Revision("1.0.7", "2026-12-25",
                 "「使用说明」整页重排：不再是挤在一起的纯文本，改为卡片分区 + 表格（三步上手 / 快捷键 / 截图之后 / 贴图窗口 / 批注工具 / 文字识别），并补救键被占用的提示。\n" +
                 "新增「新手模式」（默认开启）：使用说明顶部、设置窗口、托盘菜单三处都能切；关掉后「已贴图」「批注中」这类操作提示和快捷键提示都不再弹，界面更干净，报错提示仍然保留。\n" +
@@ -203,3 +211,4 @@ namespace PinOCR
         }
     }
 }
+

@@ -61,6 +61,32 @@ namespace PinOCR
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool SetForegroundWindow(IntPtr hwnd);
 
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_TRANSPARENT = 0x00000020;
+        private const int WS_EX_LAYERED = 0x00080000;
+        private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_NOACTIVATE = 0x08000000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
+        private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
+        private static extern int SetWindowLong(IntPtr hwnd, int index, int value);
+
+        /// <summary>
+        /// 让窗口完全不接收鼠标/键盘（WS_EX_TRANSPARENT）且不抢焦点。
+        /// 滚动截图时靠它把滚轮事件让给下面的应用，自己只负责画一圈框和定时抓图。
+        /// </summary>
+        public static void MakeClickThrough(IntPtr hwnd)
+        {
+            if (hwnd == IntPtr.Zero)
+                return;
+
+            var style = GetWindowLong(hwnd, GWL_EXSTYLE);
+            SetWindowLong(hwnd, GWL_EXSTYLE,
+                style | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        }
+
         /// <summary>尽量把窗口提到前台；被前台锁挡掉时返回 false，不影响后续操作。</summary>
         public static bool SetForeground(IntPtr hwnd)
         {

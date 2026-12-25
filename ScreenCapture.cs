@@ -67,6 +67,19 @@ namespace PinOCR
             }
         }
 
+        /// <summary>存成 PNG（自动建目录）。</summary>
+        public static void SavePng(BitmapSource image, string path)
+        {
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir))
+                Directory.CreateDirectory(dir);
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (var stream = File.Create(path))
+                encoder.Save(stream);
+        }
+
         /// <summary>把位图统一成 32 位 BGRA（无预乘），便于后续处理和写剪贴板。</summary>
         public static BitmapSource Normalize(BitmapSource source)
         {

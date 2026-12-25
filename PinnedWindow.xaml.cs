@@ -705,6 +705,22 @@ namespace PinOCR
 
         private void About_Click(object sender, RoutedEventArgs e) => ShowAboutWindow();
 
+        /// <summary>
+        /// 滚动截图：取当前这张贴图占的屏幕矩形，先撤掉贴图（否则抓到的是自己），
+        /// 再在原地套一圈框、右侧开预览，往下滚就会自动拼长图。
+        /// </summary>
+        private void ScrollItem_Click(object sender, RoutedEventArgs e)
+        {
+            var width = (int)Math.Max(40, Math.Round(_source.PixelWidth * _zoom));
+            var height = (int)Math.Max(40, Math.Round(_source.PixelHeight * _zoom));
+            var region = new System.Drawing.Rectangle(
+                (int)Math.Round(_physLeft), (int)Math.Round(_physTop), width, height);
+
+            Close();
+            Dispatcher.BeginInvoke(new Action(() => ScrollCapture.Start(region)),
+                System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
         private static AboutWindow _aboutWindow;

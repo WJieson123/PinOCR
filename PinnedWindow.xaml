@@ -17,6 +17,7 @@
         <ContextMenu x:Name="PinMenu">
             <MenuItem x:Name="OcrItem" Header="文字识别（OCR）" Click="OcrItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="AnnoItem" Header="批注（画框 / 箭头 / 文字）" Click="AnnoItem_Click" FontWeight="SemiBold" />
+            <MenuItem x:Name="ScrollItem" Header="滚动截图（滚轮拼接成长图）" Click="ScrollItem_Click" />
             <Separator Style="{StaticResource MenuSeparatorStyle}" />
             <MenuItem Header="复制图片（含批注）" Click="CopyImage_Click" />
             <MenuItem Header="图片另存为…" Click="SaveAs_Click" />

@@ -25,8 +25,13 @@ namespace PinOCR
             SnipBox.Text = _current.Snip.Text;
             PasteBox.Text = _current.Paste.Text;
             OcrBox.Text = _current.Ocr.Text;
+            AutoShotBox.Text = _current.AutoSnip.Text;
             AutoPinBox.IsChecked = _current.AutoPinAfterSnip;
             NewbieBox.IsChecked = _current.NewbieTips;
+
+            FolderBox.Text = _current.AutoShotFolder ?? string.Empty;
+            IntervalBox.Text = Math.Max(1, _current.AutoShotIntervalSeconds).ToString();
+            CountBox.Text = Math.Max(1, _current.AutoShotCount).ToString();
 
             Loaded += (s, e) => SnipBox.Focus();
         }
@@ -35,7 +40,7 @@ namespace PinOCR
 
         private void Highlight(TextBox box)
         {
-            foreach (var candidate in new[] { SnipBox, PasteBox, OcrBox })
+            foreach (var candidate in new[] { SnipBox, PasteBox, OcrBox, AutoShotBox })
                 candidate.BorderBrush = ReferenceEquals(candidate, box) ? ActiveBorder : NormalBorder;
         }
 
@@ -75,19 +80,28 @@ namespace PinOCR
             if (HotkeySpec.TryParse(SnipBox.Text, out var snip)) result.Snip = snip;
             if (HotkeySpec.TryParse(PasteBox.Text, out var paste)) result.Paste = paste;
             if (HotkeySpec.TryParse(OcrBox.Text, out var ocr)) result.Ocr = ocr;
+            if (HotkeySpec.TryParse(AutoShotBox.Text, out var autoSnip)) result.AutoSnip = autoSnip;
 
             result.AutoPinAfterSnip = AutoPinBox.IsChecked == true;
             result.NewbieTips = NewbieBox.IsChecked == true;
 
+            result.AutoShotFolder = (FolderBox.Text ?? string.Empty).Trim();
+            result.AutoShotIntervalSeconds = Math.Max(1, Math.Min(3600, ParseInt(IntervalBox.Text, 1)));
+            result.AutoShotCount = Math.Max(1, Math.Min(999, ParseInt(CountBox.Text, 10)));
+
             return result;
         }
+
+        private static int ParseInt(string text, int fallback)
+            => int.TryParse((text ?? string.Empty).Trim(), out var value) ? value : fallback;
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
             var settings = Collect();
 
             if (settings.Snip.Text == settings.Paste.Text || settings.Snip.Text == settings.Ocr.Text ||
-                settings.Paste.Text == settings.Ocr.Text)
+                settings.Paste.Text == settings.Ocr.Text || settings.AutoSnip.Text == settings.Snip.Text ||
+                settings.AutoSnip.Text == settings.Paste.Text || settings.AutoSnip.Text == settings.Ocr.Text)
             {
                 StatusText.Text = "三个热键不能重复，请改一个。";
                 return;
@@ -110,11 +124,27 @@ namespace PinOCR
             SnipBox.Text = defaults.Snip.Text;
             PasteBox.Text = defaults.Paste.Text;
             OcrBox.Text = defaults.Ocr.Text;
+            AutoShotBox.Text = defaults.AutoSnip.Text;
             AutoPinBox.IsChecked = defaults.AutoPinAfterSnip;
             NewbieBox.IsChecked = defaults.NewbieTips;
+            FolderBox.Text = string.Empty;
+            IntervalBox.Text = defaults.AutoShotIntervalSeconds.ToString();
+            CountBox.Text = defaults.AutoShotCount.ToString();
             StatusText.Text = "已填回默认组合，点「保存并生效」才会真正切换。";
+        }
+
+        private void Folder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                dialog.Description = "选择自动截图的保存文件夹（留空则存到软件所在文件夹）";
+                dialog.UseDescriptionForTitle = true;
+                if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                    FolderBox.Text = dialog.SelectedPath;
+            }
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+
