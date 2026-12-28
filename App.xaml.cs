@@ -209,12 +209,22 @@ namespace PinOCR
                     return;
                 }
 
-                if (name == "clickshot" && i + 1 < args.Length
-                    && TryParseRectAndPoint(args[i + 1], out var clickRect, out var clickPt))
+                if (name == "clickshot" && i + 1 < args.Length)
                 {
-                    Dispatcher.BeginInvoke(new Action(() => StartClickShot(clickRect, clickPt)),
-                        System.Windows.Threading.DispatcherPriority.Background);
-                    return;
+                    // 6 段（带点击点）直接开拍；4 段则等用户按滚轮选点击点，方便手工验证
+                    if (TryParseRectAndPoint(args[i + 1], out var clickRect, out var clickPt))
+                    {
+                        Dispatcher.BeginInvoke(new Action(() => StartClickShot(clickRect, clickPt)),
+                            System.Windows.Threading.DispatcherPriority.Background);
+                        return;
+                    }
+
+                    if (TryParseRect(args[i + 1], out var pickRect))
+                    {
+                        Dispatcher.BeginInvoke(new Action(() => StartClickShot(pickRect, null)),
+                            System.Windows.Threading.DispatcherPriority.Background);
+                        return;
+                    }
                 }
             }
 
@@ -465,10 +475,10 @@ namespace PinOCR
         }
 
         /// <summary>
-        /// 自动点击截图：区域 = 这张贴图覆盖的屏幕矩形，点击点 = 在贴图上按右键的那个位置。
-        /// 每轮先点一下、等画面更新、再拍一张，共点 N 次（N 在设置里）。
+        /// 自动点击截图：区域 = 这张贴图覆盖的屏幕矩形；点击点 = 用户按一下滚轮指定的那一点
+        /// （可以落在区域之外，比如旁边的「刷新」「下一页」按钮）。点一下、等画面更新、再拍一张，共 N 次。
         /// </summary>
-        internal void StartClickShot(System.Drawing.Rectangle region, System.Drawing.Point clickPoint)
+        internal void StartClickShot(System.Drawing.Rectangle region, System.Drawing.Point? clickPoint)
         {
             AutoShotSession.StartClick(region, clickPoint, _settings);
         }
@@ -478,6 +488,12 @@ namespace PinOCR
         {
             if (Current is App app)
                 app.StartAutoShot(region);
+        }
+
+        internal static void StartClickShotAt(System.Drawing.Rectangle region)
+        {
+            if (Current is App app)
+                app.StartClickShot(region, null);
         }
 
         internal static void StartClickShotAt(System.Drawing.Rectangle region, System.Drawing.Point clickPoint)

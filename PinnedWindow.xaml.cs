@@ -31,8 +31,7 @@ namespace PinOCR
         private bool _busy;
 
         // 右键菜单是在图片上的哪一点弹出来的：自动点击截图把这个点当点击点
-        private System.Drawing.Point _menuClickPoint;
-        private bool _menuClickPointReady;
+
 
         // 文字识别（原位）状态
         private List<OcrLineBox> _ocrLines;
@@ -275,23 +274,9 @@ namespace PinOCR
                 return;
             }
 
-            RecordMenuClickPoint(e);
             base.OnPreviewMouseRightButtonUp(e);
         }
 
-        /// <summary>把右键落点记成屏幕物理坐标，供「自动点击截图」当点击点。</summary>
-        private void RecordMenuClickPoint(MouseButtonEventArgs e)
-        {
-            var pos = e.GetPosition(this);
-            var scale = Native.GetScaleForPoint(_physLeft + 1, _physTop + 1);
-            if (scale <= 0)
-                scale = 1.0;
-
-            _menuClickPoint = new System.Drawing.Point(
-                (int)Math.Round(_physLeft + pos.X * scale),
-                (int)Math.Round(_physTop + pos.Y * scale));
-            _menuClickPointReady = true;
-        }
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
         {
@@ -754,19 +739,15 @@ namespace PinOCR
         }
 
         /// <summary>
-        /// 自动点击截图：区域同上，点击点 = 刚才按右键的那个位置。
+        /// 自动点击截图：区域同上；点击点由用户按滚轮现场指定（可以落在区域外的按钮上）。
         /// 每轮在点击点代点一下、等画面更新、再拍一张，共点 N 次。
         /// </summary>
         private void ClickShotItem_Click(object sender, RoutedEventArgs e)
         {
             var region = CurrentRegion();
-            var point = _menuClickPointReady
-                ? _menuClickPoint
-                : new System.Drawing.Point((int)Math.Round(_physLeft + region.Width / 2.0),
-                                           (int)Math.Round(_physTop + region.Height / 2.0));
 
             Close();
-            Dispatcher.BeginInvoke(new Action(() => App.StartClickShotAt(region, point)),
+            Dispatcher.BeginInvoke(new Action(() => App.StartClickShotAt(region)),
                 System.Windows.Threading.DispatcherPriority.Background);
         }
 
@@ -804,3 +785,4 @@ namespace PinOCR
         }
     }
 }
+

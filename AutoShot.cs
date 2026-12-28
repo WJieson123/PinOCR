@@ -38,7 +38,7 @@ namespace PinOCR
         private readonly int _intervalMs;
         private readonly int _settleMs;
         private readonly int _total;
-        private readonly Point? _clickPoint;
+        private Point? _clickPoint;   // 点击点：可能是右键落点，也可能是等用户按滚轮选出来的点（可以落在区域外）
         private readonly CancellationTokenSource _cts = new CancellationTokenSource();
         private AutoShotBadgeWindow _badge;
         private int _shot;
@@ -52,7 +52,7 @@ namespace PinOCR
         internal static void StartTimed(Rectangle region, Settings settings)
             => Start(AutoShotMode.Timed, region, null, settings);
 
-        internal static void StartClick(Rectangle region, Point clickPoint, Settings settings)
+        internal static void StartClick(Rectangle region, Point? clickPoint, Settings settings)
             => Start(AutoShotMode.Click, region, clickPoint, settings);
 
         private static void Start(AutoShotMode mode, Rectangle region, Point? clickPoint, Settings settings)
@@ -140,6 +140,27 @@ namespace PinOCR
 
             try
             {
+                // 点击模式：还没定点击点时，先等用户「按一下滚轮」把要点的位置指定出来。
+                // 这一步允许点在贴图区域之外——比如区域边上的「刷新」「下一页」按钮。
+                if (_mode == AutoShotMode.Click && !_clickPoint.HasValue)
+                {
+                    _badge?.SetStatus("鼠标移到要点的位置（可以在区域外），按一下滚轮；按 Esc 取消");
+                    var picked = await ClickPointPicker.PickAsync(token);
+
+                    if (!picked.HasValue)
+                    {
+                        Finish(true, true, "自动点击截图已取消：没有选点击点\n下一步：在贴图上右键 →「自动点击截图」，鼠标停在要点的按钮上按一下滚轮");
+                        return;
+                    }
+
+                    _clickPoint = picked.Value;
+                    _badge?.SetClickPoint(picked.Value);
+                    _badge?.SetStatus("点击点选好了，开始点…");
+                    Log.Write("autoshot clickpoint: " + picked.Value.X + "," + picked.Value.Y
+                              + " region=" + _region);
+                    await Task.Delay(250, token);
+                }
+
                 for (var i = 1; i <= _total; i++)
                 {
                     if (token.IsCancellationRequested)
@@ -255,6 +276,7 @@ namespace PinOCR
         private readonly AutoShotSession _owner;
         private readonly TextBlock _progress;
         private readonly TextBlock _status;
+        private readonly TextBlock _clickLine;
 
         private const double CardWidth = 246;
 
@@ -329,18 +351,21 @@ namespace PinOCR
                 Margin = new Thickness(0, 2, 0, 0)
             });
 
-            if (isClick && clickPoint.HasValue)
+            if (isClick)
             {
-                stack.Children.Add(new TextBlock
+                _clickLine = new TextBlock
                 {
-                    Text = "点击点 (" + clickPoint.Value.X + ", " + clickPoint.Value.Y + ") · 点后等 "
-                           + (settleMs / 1000.0).ToString("0.#") + " 秒",
+                    Text = clickPoint.HasValue
+                        ? ClickLineText(clickPoint.Value, settleMs)
+                        : "还没选点击点：鼠标停在要点的位置，按一下滚轮",
                     FontSize = 11,
                     Foreground = MutedBrush,
-                    Margin = new Thickness(0, 2, 0, 0)
-                });
+                    Margin = new Thickness(0, 2, 0, 0),
+                    TextWrapping = TextWrapping.Wrap
+                };
+                stack.Children.Add(_clickLine);
             }
-            else if (!isClick)
+            else
             {
                 stack.Children.Add(new TextBlock
                 {
@@ -406,6 +431,16 @@ namespace PinOCR
                 Top = Math.Max(monitor.Top / scale + 4, maxTop);
         }
 
+        private static string ClickLineText(Point p, int settleMs)
+            => "点击点 (" + p.X + ", " + p.Y + ") · 点后等 " + (settleMs / 1000.0).ToString("0.#") + " 秒";
+
+        /// <summary>滚轮选完点击点后，把牌子上那一行换成真实坐标（点击点可以在截图区域之外）。</summary>
+        internal void SetClickPoint(Point point)
+        {
+            if (_clickLine != null)
+                _clickLine.Text = ClickLineText(point, _owner.SettleMs);
+        }
+
         internal void SetProgress(int shot)
         {
             if (_progress == null)
@@ -429,4 +464,6 @@ namespace PinOCR
         }
     }
 }
+
+
 

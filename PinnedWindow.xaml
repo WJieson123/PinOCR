@@ -20,7 +20,7 @@
             <MenuItem x:Name="ScrollItem" Header="滚动截图（滚轮拼接成长图）" Click="ScrollItem_Click" />
             <MenuItem x:Name="AutoShotItem" Header="自动定时截图（这块区域定时连拍）" Click="AutoShotItem_Click"
                       ToolTipService.ToolTip="以这张贴图覆盖的区域为准，按设置里定的间隔连拍 N 张，区域不变、不是全屏，全程不动鼠标" />
-            <MenuItem x:Name="ClickShotItem" Header="自动点击截图（在右键这一点上点一下拍一张）" Click="ClickShotItem_Click"
+            <MenuItem x:Name="ClickShotItem" Header="自动点击截图（按一下滚轮选点击点，点一次拍一张）" Click="ClickShotItem_Click"
                       ToolTipService.ToolTip="点击点 = 你按右键的这个位置：每轮先点一下、等画面更新、再拍一张，共点 N 次（次数在设置里）" />
             <Separator Style="{StaticResource MenuSeparatorStyle}" />
             <MenuItem Header="复制图片（含批注）" Click="CopyImage_Click" />
@@ -94,4 +94,5 @@
         </Border>
     </Grid>
 </Window>
+
 
