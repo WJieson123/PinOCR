@@ -31,6 +31,8 @@ namespace PinOCR
             FolderBox.Text = _current.AutoShotFolder ?? string.Empty;
             IntervalBox.Text = Math.Max(1, _current.AutoShotIntervalSeconds).ToString();
             CountBox.Text = Math.Max(1, _current.AutoShotCount).ToString();
+            ClickCountBox.Text = Math.Max(1, _current.AutoClickCount).ToString();
+            ClickSettleBox.Text = Math.Max(100, _current.AutoClickSettleMs).ToString();
 
             Loaded += (s, e) => SnipBox.Focus();
         }
@@ -86,6 +88,8 @@ namespace PinOCR
             result.AutoShotFolder = (FolderBox.Text ?? string.Empty).Trim();
             result.AutoShotIntervalSeconds = Math.Max(1, Math.Min(3600, ParseInt(IntervalBox.Text, 1)));
             result.AutoShotCount = Math.Max(1, Math.Min(999, ParseInt(CountBox.Text, 10)));
+            result.AutoClickCount = Math.Max(1, Math.Min(999, ParseInt(ClickCountBox.Text, 10)));
+            result.AutoClickSettleMs = Math.Max(100, Math.Min(10000, ParseInt(ClickSettleBox.Text, 700)));
 
             return result;
         }
@@ -126,6 +130,8 @@ namespace PinOCR
             FolderBox.Text = string.Empty;
             IntervalBox.Text = defaults.AutoShotIntervalSeconds.ToString();
             CountBox.Text = defaults.AutoShotCount.ToString();
+            ClickCountBox.Text = defaults.AutoClickCount.ToString();
+            ClickSettleBox.Text = defaults.AutoClickSettleMs.ToString();
             StatusText.Text = "已填回默认组合，点「保存并生效」才会真正切换。";
         }
 
@@ -143,5 +149,6 @@ namespace PinOCR
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+
 
 

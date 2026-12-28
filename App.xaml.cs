@@ -191,7 +191,8 @@ namespace PinOCR
             if (args == null || args.Length == 0)
                 return;
 
-            // 自动化验证用：--scroll x,y,w,h 进滚动截图；--autoshot x,y,w,h 以该区域定时连拍
+            // 自动化验证用：--scroll x,y,w,h 进滚动截图；--autoshot x,y,w,h 定时连拍；
+            // --clickshot x,y,w,h,cx,cy 以该区域 + 点击点走自动点击截图
             for (var i = 0; i < args.Length; i++)
             {
                 var name = args[i].ToLowerInvariant().TrimStart('-');
@@ -204,6 +205,14 @@ namespace PinOCR
                 if (name == "autoshot" && i + 1 < args.Length && TryParseRect(args[i + 1], out var shotRect))
                 {
                     Dispatcher.BeginInvoke(new Action(() => StartAutoShot(shotRect)),
+                        System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
+                if (name == "clickshot" && i + 1 < args.Length
+                    && TryParseRectAndPoint(args[i + 1], out var clickRect, out var clickPt))
+                {
+                    Dispatcher.BeginInvoke(new Action(() => StartClickShot(clickRect, clickPt)),
                         System.Windows.Threading.DispatcherPriority.Background);
                     return;
                 }
@@ -260,6 +269,28 @@ namespace PinOCR
                 return false;
 
             rect = new System.Drawing.Rectangle(x, y, Math.Max(40, w), Math.Max(40, h));
+            return true;
+        }
+
+        /// <summary>解析 "x,y,w,h,cx,cy"：前 4 个是区域，最后 2 个是点击点。</summary>
+        private static bool TryParseRectAndPoint(string text, out System.Drawing.Rectangle rect,
+            out System.Drawing.Point point)
+        {
+            rect = System.Drawing.Rectangle.Empty;
+            point = System.Drawing.Point.Empty;
+
+            var parts = (text ?? string.Empty).Split(',');
+            if (parts.Length != 6)
+                return false;
+
+            int x, y, w, h, cx, cy;
+            if (!int.TryParse(parts[0], out x) || !int.TryParse(parts[1], out y)
+                || !int.TryParse(parts[2], out w) || !int.TryParse(parts[3], out h)
+                || !int.TryParse(parts[4], out cx) || !int.TryParse(parts[5], out cy))
+                return false;
+
+            rect = new System.Drawing.Rectangle(x, y, Math.Max(40, w), Math.Max(40, h));
+            point = new System.Drawing.Point(cx, cy);
             return true;
         }
 
@@ -425,12 +456,21 @@ namespace PinOCR
         }
 
         /// <summary>
-        /// 定时自动截图：以“这张贴图覆盖的屏幕区域”为基准连拍，区域不再固定全屏。
-        /// 入口在贴图右键菜单，目录/间隔/张数取自设置，默认 exe 同目录、1 秒一张、共 10 张。
+        /// 定时自动截图：以“这张贴图覆盖的屏幕区域”为基准连拍，区域不再固定全屏，全程不动鼠标。
+        /// 入口在贴图右键菜单，目录/间隔/张数取自设置。
         /// </summary>
         internal void StartAutoShot(System.Drawing.Rectangle region)
         {
-            AutoShotSession.Start(region, _settings);
+            AutoShotSession.StartTimed(region, _settings);
+        }
+
+        /// <summary>
+        /// 自动点击截图：区域 = 这张贴图覆盖的屏幕矩形，点击点 = 在贴图上按右键的那个位置。
+        /// 每轮先点一下、等画面更新、再拍一张，共点 N 次（N 在设置里）。
+        /// </summary>
+        internal void StartClickShot(System.Drawing.Rectangle region, System.Drawing.Point clickPoint)
+        {
+            AutoShotSession.StartClick(region, clickPoint, _settings);
         }
 
         /// <summary>供 PinnedWindow 的右键菜单调用（不需要拿到 App 实例）。</summary>
@@ -438,6 +478,12 @@ namespace PinOCR
         {
             if (Current is App app)
                 app.StartAutoShot(region);
+        }
+
+        internal static void StartClickShotAt(System.Drawing.Rectangle region, System.Drawing.Point clickPoint)
+        {
+            if (Current is App app)
+                app.StartClickShot(region, clickPoint);
         }
         private void ShowAbout()
         {

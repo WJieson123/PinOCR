@@ -50,9 +50,9 @@
 
         <Border Margin="0,14,0,0" Background="#FFFFFF" BorderBrush="#E4E9F1" BorderThickness="1" CornerRadius="6" Padding="12,10">
             <StackPanel>
-                <TextBlock Text="定时自动截图" FontFamily="Microsoft YaHei UI" FontSize="12.5" FontWeight="SemiBold" Foreground="#1F2328" />
+                <TextBlock Text="定时自动截图 / 自动点击截图" FontFamily="Microsoft YaHei UI" FontSize="12.5" FontWeight="SemiBold" Foreground="#1F2328" />
                 <TextBlock Margin="0,3,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
-                           Text="用法：截一张图贴到屏幕上 → 在贴图上右键 →「自动截图」。之后就按这个贴图的区域定时连拍（区域多大就拍多大，不是全屏），右上角的小牌子能随时停。" />
+                           Text="用法：截一张图贴到屏幕上 → 在贴图上右键。选「自动定时截图」= 按间隔自己拍；选「自动点击截图」= 在你按右键的那一点上代点一下、等画面更新再拍一张，点几次就拍几张。两种都只拍这张贴图的区域（不是全屏），右上角小牌子能随时停。" />
 
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
@@ -84,6 +84,24 @@
                     <TextBox x:Name="CountBox" Grid.Column="3" Height="28" VerticalContentAlignment="Center" TextAlignment="Center"
                              FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" />
                     <TextBlock Grid.Column="4" Text="张" VerticalAlignment="Center" Margin="6,0,0,0" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
+                </Grid>
+
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="64" />
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" Text="点击" VerticalAlignment="Center" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
+                    <TextBox x:Name="ClickCountBox" Grid.Column="1" Height="28" VerticalContentAlignment="Center" TextAlignment="Center"
+                             FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" />
+                    <TextBlock Grid.Column="2" Text="次，点完等" VerticalAlignment="Center" Margin="6,0" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
+                    <TextBox x:Name="ClickSettleBox" Grid.Column="3" Height="28" VerticalContentAlignment="Center" TextAlignment="Center"
+                             FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" />
+                    <TextBlock Grid.Column="4" Text="毫秒再拍" VerticalAlignment="Center" Margin="6,0,0,0" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
                 </Grid>
             </StackPanel>
         </Border>

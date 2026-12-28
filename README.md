@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.1.0](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.1.0/PinOCR.exe)（75,517,155 B）
-- 校验：`SHA256 6AF9D81EF9C67A6E14852F5D100FD66FC87638B5DDDC002B738B1C87E9A82459`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.1.0/Usage-zhCN.md)
+- 最新版：[Releases · v1.2.0](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.2.0/PinOCR.exe)（75,520,777 B）
+- 校验：`SHA256 DBCCC1FE02167C9C6A021AE02C0A9BDD18BCE8329FEEF59D7AFA2168E6AEA056`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.2.0/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -25,7 +25,8 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 原位识字 | 贴图上右键 → 识别文字；识别结果按原图位置排版，可拖选、单击选行、`Ctrl+A` / `Ctrl+C` |
 | 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字共 10 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 滚动截图 | 贴图上右键 →「滚动截图」，原来是长内容一屏滚不完时：选区框内的滚轮直接交给下面的软件，右边预览实时拼接变长，最后确认贴图 / 保存 PNG / 取消 |
-| 自动截图 | 贴图上右键 →「自动截图」：**只拍这张图覆盖的那块区域**（不再全屏），按设置的间隔连拍 N 张存成 PNG（默认 1 秒一张、10 张，存软件所在文件夹）；区域右上角小牌子显示进度、可随时停 |
+| 自动截图（定时） | 贴图上右键 →「自动定时截图」：**只拍这张图覆盖的那块区域**（不拍全屏），按设置的间隔连拍 N 张存成 PNG（默认 1 秒一张、10 张，存软件所在文件夹）；区域外侧小牌子显示进度、可随时停 |
+| 自动截图（点击） | 贴图上右键 →「自动点击截图」：把**右键落点**当点击点，每轮"点一下 → 等页面刷新 → 拍一张"，共点 N 次拍 N 张（默认 10 次、点后等 700 ms）；适合翻页 / 刷新 / 下一题，结束时鼠标自动归位 |
 | 快捷键 | 默认截图 `F1`、贴剪贴板图片 `F3`、识别剪贴板图片 `F4`，全部可在「快捷键设置」里手动改 |
 | 截图后行为 | 可选择截完直接贴到屏幕（默认）或只复制到剪贴板不贴屏，方便直接粘到别的软件 |
 | 新手模式 | 默认开启，显示操作提示；关掉后提示不再弹、界面更干净（报错提示仍会显示） |
@@ -81,5 +82,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## 联系
 
 作者：WJieson　邮箱：WJieson@163.com（商用授权、问题反馈均可用此邮箱）
+
+
 
 

@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,13 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.2.0", "2026-12-28",
+                "自动截图加第二种玩法「自动点击截图」：把你在贴图上按右键的那一点记下来当点击点，每轮先在那点代点一下、等页面刷新、再拍一张，点几次就拍几张。\n" +
+                "  · 右键菜单里分成两条：「自动定时截图（这块区域定时连拍）」= 全程不碰鼠标、按间隔自己拍；「自动点击截图（在右键这一点上点一下拍一张）」= 点一下—等刷新—拍一张，循环 N 次；\n" +
+                "  · 点击点取右键落点的屏幕物理坐标（菜单弹出前一刻记下），所以你想点「刷新」就点刷新按钮、想点「下一页」就点下一页，区域照旧只拍这张贴图的面积；\n" +
+                "  · 设置窗口新增两个参数：点击次数（默认 10 次）、点完等待多少毫秒再拍（默认 700 ms，100~10000），后者就是留给页面刷新的时间；\n" +
+                "  · 进度小牌上显示「已点 K / N 次 · 已拍 M 张」和点击点坐标；文件按「自动点击截图_年月日_时分秒_毫秒.png」命名，与定时截图的「自动截图_…」区分开；\n" +
+                "  · 连拍期间鼠标位置会在结束时还原，不会把光标永久留在点击点上。"),
             new Revision("1.1.0", "2026-12-27",
                 "「自动截图」改到贴图右键菜单里，并且只拍这张图的那块区域，不再固定全屏：\n" +
                 "  · 用法：截一张图 → 贴到屏幕上 → 右键「自动截图（这块区域定时连拍）」；贴图自动收掉，就地按这块区域的宽高清点像素定时拍，区域多大就拍多大；\n" +
@@ -224,6 +231,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

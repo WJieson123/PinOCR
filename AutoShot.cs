@@ -1,50 +1,71 @@
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Threading;
 using Brush = System.Windows.Media.Brush;
 using WBrush = System.Windows.Media.Brushes;
 using WFontFamily = System.Windows.Media.FontFamily;
 using Color = System.Windows.Media.Color;
+using Point = System.Drawing.Point;
 
 namespace PinOCR
 {
+    internal enum AutoShotMode
+    {
+        /// <summary>按间隔自己拍，不碰鼠标。</summary>
+        Timed,
+
+        /// <summary>在贴图上右键的那个点上代点一下，等画面更新后再拍。</summary>
+        Click
+    }
+
     /// <summary>
-    /// 定时自动截图：以“当前这张贴图的区域”为准，按设置的间隔连拍 N 张存成 PNG。
-    /// 入口在贴图右键菜单（跟滚动截图一样），区域内画面怎么变都照拍，不受焦点影响。
-    /// 右上角会浮一块很小的进度牌：已拍几张、存到哪儿、一个「停止」按钮。
+    /// 自动截图：都以“当前这张贴图覆盖的屏幕区域”为基准，区域多大就拍多大，不拍全屏。
+    /// 两种模式：
+    ///   · 定时：按设置的间隔连拍 N 张，全程不动鼠标；
+    ///   · 点击：把右键贴图时的那个点当点击点，每次先点一下、等画面更新、再拍一张，共 N 次。
+    /// 区域外侧会浮一块小进度牌：已拍几张、点击点在哪、存到哪儿，一个「停止」按钮。
     /// </summary>
     internal sealed class AutoShotSession
     {
+        private readonly AutoShotMode _mode;
         private readonly Rectangle _region;
         private readonly string _dir;
-        private readonly int _intervalSeconds;
+        private readonly int _intervalMs;
+        private readonly int _settleMs;
         private readonly int _total;
-        private readonly DispatcherTimer _timer;
+        private readonly Point? _clickPoint;
+        private readonly CancellationTokenSource _cts = new CancellationTokenSource();
         private AutoShotBadgeWindow _badge;
         private int _shot;
-        private bool _closed;
+        private int _clicked;
+        private bool _finished;
 
         private static AutoShotSession _current;
 
         internal static bool IsRunning => _current != null;
 
-        /// <summary>开始连拍；已经有一个在跑就先停掉它。</summary>
-        internal static void Start(Rectangle region, Settings settings)
+        internal static void StartTimed(Rectangle region, Settings settings)
+            => Start(AutoShotMode.Timed, region, null, settings);
+
+        internal static void StartClick(Rectangle region, Point clickPoint, Settings settings)
+            => Start(AutoShotMode.Click, region, clickPoint, settings);
+
+        private static void Start(AutoShotMode mode, Rectangle region, Point? clickPoint, Settings settings)
         {
             if (region.Width < 20 || region.Height < 20)
             {
-                Toast.Show("这块区域太小了，先截一张大一点的图再自动截图");
+                Toast.Show("这块区域太小了，先截一张大一点的图再用自动截图");
                 return;
             }
 
-            _current?.Stop(true, true);
+            _current?.StopByUser();
 
-            var session = new AutoShotSession(region, settings);
+            var session = new AutoShotSession(mode, region, clickPoint, settings);
             if (!session.PrepareResolved(out var error))
             {
                 Toast.Show(error);
@@ -55,25 +76,33 @@ namespace PinOCR
             session.Begin();
         }
 
-        /// <summary>程序退出时收尾。</summary>
+        /// <summary>程序退出时收尾（不弹提示）。</summary>
         internal static void StopAll()
         {
-            _current?.Stop(false, false);
+            _current?.Finish(false, false);
         }
 
-        private AutoShotSession(Rectangle region, Settings settings)
+        private AutoShotSession(AutoShotMode mode, Rectangle region, Point? clickPoint, Settings settings)
         {
+            _mode = mode;
             _region = region;
-            _intervalSeconds = Math.Max(1, Math.Min(3600, settings.AutoShotIntervalSeconds));
-            _total = Math.Max(1, Math.Min(999, settings.AutoShotCount));
+            _clickPoint = clickPoint;
+            _intervalMs = Math.Max(1, Math.Min(3600, settings.AutoShotIntervalSeconds)) * 1000;
 
-            var dir = string.IsNullOrWhiteSpace(settings.AutoShotFolder)
+            if (mode == AutoShotMode.Click)
+            {
+                _settleMs = Math.Max(100, Math.Min(10000, settings.AutoClickSettleMs));
+                _total = Math.Max(1, Math.Min(999, settings.AutoClickCount));
+            }
+            else
+            {
+                _settleMs = 0;
+                _total = Math.Max(1, Math.Min(999, settings.AutoShotCount));
+            }
+
+            _dir = string.IsNullOrWhiteSpace(settings.AutoShotFolder)
                 ? (Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))
                 : settings.AutoShotFolder.Trim();
-
-            _dir = dir;
-            _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(_intervalSeconds) };
-            _timer.Tick += (s, e) => Tick();
         }
 
         private bool PrepareResolved(out string error)
@@ -93,71 +122,130 @@ namespace PinOCR
 
         private void Begin()
         {
-            _badge = new AutoShotBadgeWindow(this, _region, _total, _intervalSeconds, _dir);
+            _badge = new AutoShotBadgeWindow(this, _region, _total, _intervalMs / 1000, _mode, _clickPoint, _settleMs, _dir);
             _badge.Show();
 
-            _timer.Start();
-            Tick();
+            Log.Write("autoshot begin: mode=" + _mode + " region=" + _region
+                      + (_clickPoint.HasValue ? " click=" + _clickPoint.Value.X + "," + _clickPoint.Value.Y : string.Empty)
+                      + " step=" + (_mode == AutoShotMode.Click ? _settleMs + "ms settle" : _intervalMs + "ms interval")
+                      + " x" + _total + " -> " + _dir);
 
-            Log.Write("autoshot begin: " + _region + " every " + _intervalSeconds + "s x" + _total + " -> " + _dir);
+            _ = RunAsync();
         }
 
-        private void Tick()
+        private async Task RunAsync()
         {
-            if (_closed)
-                return;
+            var token = _cts.Token;
+            var restoreCursor = _mode == AutoShotMode.Click ? Native.GetCursorPosition() : default;
 
             try
             {
-                var image = ScreenCapture.Capture(_region);
-                var name = "自动截图_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png";
-                ScreenCapture.SavePng(image, Path.Combine(_dir, name));
+                for (var i = 1; i <= _total; i++)
+                {
+                    if (token.IsCancellationRequested)
+                        break;
+
+                    if (_mode == AutoShotMode.Click)
+                    {
+                        Native.LeftClickAt(_clickPoint.Value.X, _clickPoint.Value.Y);
+                        _clicked = i;
+                        _badge?.SetStatus("已点 " + i + " / " + _total + " 次，等画面更新…");
+                        await Task.Delay(_settleMs, token);
+                    }
+                    else if (i > 1)
+                    {
+                        await Task.Delay(_intervalMs, token);
+                    }
+
+                    if (token.IsCancellationRequested)
+                        break;
+
+                    CaptureOne();
+
+                    if (_mode == AutoShotMode.Click && i < _total && !token.IsCancellationRequested)
+                        await Task.Delay(120, token);   // 拍完喘口气，紧接着点下一次
+                }
+            }
+            catch (TaskCanceledException)
+            {
+                // 用户点了「停止」，正常收尾
             }
             catch (Exception ex)
             {
                 Log.Write("autoshot failed: " + ex.Message);
-                Stop(false, true, "自动截图失败：" + ex.Message);
+                Finish(false, true, "自动截图失败：" + ex.Message);
                 return;
             }
+            finally
+            {
+                if (_mode == AutoShotMode.Click)
+                {
+                    try { Native.SetCursorPos(restoreCursor.X, restoreCursor.Y); } catch { }
+                }
+            }
+
+            Finish(false, true);
+        }
+
+        private void CaptureOne()
+        {
+            var image = ScreenCapture.Capture(_region);
+            var prefix = _mode == AutoShotMode.Click ? "自动点击截图_" : "自动截图_";
+            var name = prefix + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png";
+            ScreenCapture.SavePng(image, Path.Combine(_dir, name));
 
             _shot++;
             _badge?.SetProgress(_shot);
-
-            if (_shot >= _total)
-                Stop(false, true);
         }
 
         internal int Shot => _shot;
-
         internal int Total => _total;
-
+        internal AutoShotMode Mode => _mode;
+        internal Point? ClickPoint => _clickPoint;
         internal string Folder => _dir;
+        internal int SettleMs => _settleMs;
 
-        internal void StopByUser() => Stop(true, true);
+        internal void StopByUser() => Finish(true, true);
 
-        private void Stop(bool byUser, bool notify, string customMessage = null)
+        private void Finish(bool byUser, bool notify, string customMessage = null)
         {
-            if (_closed)
+            if (_finished)
                 return;
 
-            _closed = true;
-            _timer.Stop();
+            _finished = true;
+            try { _cts.Cancel(); } catch { }
             _badge?.Close();
             _badge = null;
 
             if (ReferenceEquals(_current, this))
                 _current = null;
 
+            Log.Write("autoshot end: shots=" + _shot + " clicks=" + _clicked + " byUser=" + byUser);
+
             if (!notify)
                 return;
 
-            Toast.Show(customMessage ?? (byUser
-                ? "自动截图已停止，已保存 " + _shot + " 张到 " + _dir
-                : "自动截图完成：共 " + _shot + " 张，保存在 " + _dir));
+            if (customMessage != null)
+            {
+                Toast.Show(customMessage);
+                return;
+            }
+
+            if (_mode == AutoShotMode.Click)
+            {
+                Toast.Show((byUser ? "自动点击截图已停止：" : "自动点击截图完成：")
+                           + "点了 " + _clicked + " 次、拍了 " + _shot + " 张\n保存在 " + _dir);
+            }
+            else
+            {
+                Toast.Show(byUser
+                    ? "自动截图已停止，已保存 " + _shot + " 张到 " + _dir
+                    : "自动截图完成：共 " + _shot + " 张，保存在 " + _dir);
+            }
         }
     }
 
-    /// <summary>连拍时浮在选区边上的小进度牌：张数进度 + 保存位置 + 停止按钮。</summary>
+    /// <summary>连拍时浮在选区边上的小进度牌：张数进度、点击点、保存位置、停止按钮。</summary>
     internal sealed class AutoShotBadgeWindow : Window
     {
         private static readonly Brush TextBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28));
@@ -166,13 +254,15 @@ namespace PinOCR
 
         private readonly AutoShotSession _owner;
         private readonly TextBlock _progress;
-        private readonly TextBlock _folder;
+        private readonly TextBlock _status;
 
-        private const double CardWidth = 236;
+        private const double CardWidth = 246;
 
-        public AutoShotBadgeWindow(AutoShotSession owner, Rectangle region, int total, int seconds, string dir)
+        public AutoShotBadgeWindow(AutoShotSession owner, Rectangle region, int total, int intervalSeconds,
+            AutoShotMode mode, Point? clickPoint, int settleMs, string dir)
         {
             _owner = owner;
+            var isClick = mode == AutoShotMode.Click;
 
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -204,18 +294,17 @@ namespace PinOCR
             var stack = new StackPanel();
 
             var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-            var dot = new System.Windows.Shapes.Ellipse
+            titleRow.Children.Add(new System.Windows.Shapes.Ellipse
             {
                 Width = 7,
                 Height = 7,
                 Fill = AccentBrush,
                 Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center
-            };
-            titleRow.Children.Add(dot);
+            });
             titleRow.Children.Add(new TextBlock
             {
-                Text = "定时自动截图",
+                Text = isClick ? "自动点击截图" : "定时自动截图",
                 FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = TextBrush
@@ -224,7 +313,7 @@ namespace PinOCR
 
             _progress = new TextBlock
             {
-                Text = "已拍 0 / " + total + " · 每 " + seconds + " 秒一张",
+                Text = isClick ? "已点 0 / " + total + " 次 · 已拍 0 张" : "已拍 0 / " + total + " 张",
                 FontSize = 11.5,
                 Foreground = MutedBrush,
                 Margin = new Thickness(0, 3, 0, 0),
@@ -240,7 +329,29 @@ namespace PinOCR
                 Margin = new Thickness(0, 2, 0, 0)
             });
 
-            _folder = new TextBlock
+            if (isClick && clickPoint.HasValue)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = "点击点 (" + clickPoint.Value.X + ", " + clickPoint.Value.Y + ") · 点后等 "
+                           + (settleMs / 1000.0).ToString("0.#") + " 秒",
+                    FontSize = 11,
+                    Foreground = MutedBrush,
+                    Margin = new Thickness(0, 2, 0, 0)
+                });
+            }
+            else if (!isClick)
+            {
+                stack.Children.Add(new TextBlock
+                {
+                    Text = "每 " + intervalSeconds + " 秒一张",
+                    FontSize = 11,
+                    Foreground = MutedBrush,
+                    Margin = new Thickness(0, 2, 0, 0)
+                });
+            }
+
+            var folder = new TextBlock
             {
                 Text = "存到 " + dir,
                 FontSize = 11,
@@ -249,11 +360,22 @@ namespace PinOCR
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 ToolTip = dir
             };
-            stack.Children.Add(_folder);
+            stack.Children.Add(folder);
+
+            _status = new TextBlock
+            {
+                Text = string.Empty,
+                FontSize = 11,
+                Foreground = AccentBrush,
+                Margin = new Thickness(0, 3, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+                Visibility = Visibility.Collapsed
+            };
+            stack.Children.Add(_status);
 
             var stop = new Button
             {
-                Content = "停止连拍",
+                Content = isClick ? "停止点击截图" : "停止连拍",
                 Style = (Style)Application.Current.Resources["PlainButton"],
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 8, 0, 0)
@@ -277,7 +399,7 @@ namespace PinOCR
             if (Left < monitor.Left / scale + 4)
                 Left = monitor.Left / scale + 4;
 
-            Height = 150;
+            Height = isClick ? 186 : 160;
             Top = region.Top / scale;
             var maxTop = monitor.Bottom / scale - Height - 4;
             if (Top > maxTop)
@@ -286,8 +408,24 @@ namespace PinOCR
 
         internal void SetProgress(int shot)
         {
-            if (_progress != null)
-                _progress.Text = "已拍 " + shot + " / " + _owner.Total + " 张";
+            if (_progress == null)
+                return;
+
+            _progress.Text = _owner.Mode == AutoShotMode.Click
+                ? "已点 " + shot + " / " + _owner.Total + " 次 · 已拍 " + shot + " 张"
+                : "已拍 " + shot + " / " + _owner.Total + " 张";
+
+            if (_status != null)
+                _status.Visibility = Visibility.Collapsed;
+        }
+
+        internal void SetStatus(string text)
+        {
+            if (_status == null)
+                return;
+
+            _status.Text = text;
+            _status.Visibility = Visibility.Visible;
         }
     }
 }

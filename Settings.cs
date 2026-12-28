@@ -160,6 +160,12 @@ namespace PinOCR
         /// <summary>自动截图张数，1~999。</summary>
         public int AutoShotCount { get; set; } = 10;
 
+        /// <summary>自动点击截图：一共点几次（每次点完拍一张），1~999。</summary>
+        public int AutoClickCount { get; set; } = 10;
+
+        /// <summary>自动点击截图：点完等多久再拍（毫秒），100~10000。</summary>
+        public int AutoClickSettleMs { get; set; } = 700;
+
         /// <summary>截图完成后是否直接贴到屏幕上。false = 只复制到剪贴板，留给你自己 Ctrl+V。</summary>
         public bool AutoPinAfterSnip { get; set; } = true;
 
@@ -232,6 +238,12 @@ namespace PinOCR
                         case "autoshotcount":
                             settings.AutoShotCount = ParseInt(value, settings.AutoShotCount, 1, 999);
                             break;
+                        case "autoclickcount":
+                            settings.AutoClickCount = ParseInt(value, settings.AutoClickCount, 1, 999);
+                            break;
+                        case "autoclicksettle":
+                            settings.AutoClickSettleMs = ParseInt(value, settings.AutoClickSettleMs, 100, 10000);
+                            break;
                     }
                 }
             }
@@ -261,7 +273,10 @@ namespace PinOCR
                     "# 定时自动截图：在贴图上右键「自动截图」触发；这里配保存目录（留空 = exe 所在目录）、间隔秒数、张数",
                     "autoshotdir=" + (AutoShotFolder ?? string.Empty),
                     "autoshotinterval=" + Math.Max(1, AutoShotIntervalSeconds),
-                    "autoshotcount=" + Math.Max(1, Math.Min(999, AutoShotCount))
+                    "autoshotcount=" + Math.Max(1, Math.Min(999, AutoShotCount)),
+                    "# 自动点击截图（贴图右键 →「自动点击截图」）：点击次数、点完等多少毫秒再拍",
+                    "autoclickcount=" + Math.Max(1, Math.Min(999, AutoClickCount)),
+                    "autoclicksettle=" + Math.Max(100, Math.Min(10000, AutoClickSettleMs))
                 };
                 File.WriteAllLines(FilePath, lines, new UTF8Encoding(false));
             }
@@ -280,7 +295,9 @@ namespace PinOCR
             NewbieTips = NewbieTips,
             AutoShotFolder = AutoShotFolder,
             AutoShotIntervalSeconds = AutoShotIntervalSeconds,
-            AutoShotCount = AutoShotCount
+            AutoShotCount = AutoShotCount,
+            AutoClickCount = AutoClickCount,
+            AutoClickSettleMs = AutoClickSettleMs
         };
 
         private static int ParseInt(string text, int fallback, int min, int max)

@@ -127,6 +127,23 @@ namespace PinOCR
             return p;
         }
 
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool SetCursorPos(int x, int y);
+
+        [DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
+
+        private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+        private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+
+        /// <summary>把光标移到物理坐标 (x, y) 并左键点一下（自动点击截图用）。</summary>
+        public static void LeftClickAt(int x, int y)
+        {
+            SetCursorPos(x, y);
+            mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+        }
+
         /// <summary>光标所在显示器的物理矩形。</summary>
         public static System.Drawing.Rectangle GetMonitorBounds(POINT point)
         {

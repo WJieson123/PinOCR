@@ -30,6 +30,10 @@ namespace PinOCR
         private double _physTop;
         private bool _busy;
 
+        // 右键菜单是在图片上的哪一点弹出来的：自动点击截图把这个点当点击点
+        private System.Drawing.Point _menuClickPoint;
+        private bool _menuClickPointReady;
+
         // 文字识别（原位）状态
         private List<OcrLineBox> _ocrLines;
         private readonly List<Border> _bands = new List<Border>();
@@ -271,7 +275,22 @@ namespace PinOCR
                 return;
             }
 
+            RecordMenuClickPoint(e);
             base.OnPreviewMouseRightButtonUp(e);
+        }
+
+        /// <summary>把右键落点记成屏幕物理坐标，供「自动点击截图」当点击点。</summary>
+        private void RecordMenuClickPoint(MouseButtonEventArgs e)
+        {
+            var pos = e.GetPosition(this);
+            var scale = Native.GetScaleForPoint(_physLeft + 1, _physTop + 1);
+            if (scale <= 0)
+                scale = 1.0;
+
+            _menuClickPoint = new System.Drawing.Point(
+                (int)Math.Round(_physLeft + pos.X * scale),
+                (int)Math.Round(_physTop + pos.Y * scale));
+            _menuClickPointReady = true;
         }
 
         protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -722,19 +741,42 @@ namespace PinOCR
         }
 
         /// <summary>
-        /// 自动截图：同样取这张贴图占的屏幕矩形，撤掉贴图后以这块区域为基准定时连拍。
+        /// 自动定时截图：取这张贴图占的屏幕矩形，撤掉贴图后以这块区域为基准定时连拍。
         /// 区域固定成这张图的大小，不再拍整块屏幕；间隔/张数/保存目录走设置。
         /// </summary>
         private void AutoShotItem_Click(object sender, RoutedEventArgs e)
         {
-            var width = (int)Math.Max(40, Math.Round(_source.PixelWidth * _zoom));
-            var height = (int)Math.Max(40, Math.Round(_source.PixelHeight * _zoom));
-            var region = new System.Drawing.Rectangle(
-                (int)Math.Round(_physLeft), (int)Math.Round(_physTop), width, height);
+            var region = CurrentRegion();
 
             Close();
             Dispatcher.BeginInvoke(new Action(() => App.StartAutoShotAt(region)),
                 System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>
+        /// 自动点击截图：区域同上，点击点 = 刚才按右键的那个位置。
+        /// 每轮在点击点代点一下、等画面更新、再拍一张，共点 N 次。
+        /// </summary>
+        private void ClickShotItem_Click(object sender, RoutedEventArgs e)
+        {
+            var region = CurrentRegion();
+            var point = _menuClickPointReady
+                ? _menuClickPoint
+                : new System.Drawing.Point((int)Math.Round(_physLeft + region.Width / 2.0),
+                                           (int)Math.Round(_physTop + region.Height / 2.0));
+
+            Close();
+            Dispatcher.BeginInvoke(new Action(() => App.StartClickShotAt(region, point)),
+                System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        /// <summary>这张贴图当前在屏幕上占的物理矩形。</summary>
+        private System.Drawing.Rectangle CurrentRegion()
+        {
+            var width = (int)Math.Max(40, Math.Round(_source.PixelWidth * _zoom));
+            var height = (int)Math.Max(40, Math.Round(_source.PixelHeight * _zoom));
+            return new System.Drawing.Rectangle(
+                (int)Math.Round(_physLeft), (int)Math.Round(_physTop), width, height);
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
