@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.2.2";
+        public const string Version = "1.2.3";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,12 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.2.3", "2026-12-28",
+                "自动点击截图：开点之前先拍一张，避免漏掉「翻页前」那一屏。\n" +
+                "  · 点击点通常是「下一页 / 刷新」，所以现在选好点击点后先拍第 1 张（还没点），再开始「点一下 → 等刷新 → 拍一张」；\n" +
+                "  · 点 N 次得到 N+1 张：第 1 张是原来那一屏，第 2 张起是第一下点完之后的每一屏；\n" +
+                "  · 进度牌子改成「已点 K / N 次 · 已拍 M / N+1 张」，两个数字不再假设相等；结束提示里也注明第 1 张是点击之前；\n" +
+                "  · 日志按顺序记录 shot / click，方便核对「先拍后点」；定时模式行为不变（仍是 N 张）。"),
             new Revision("1.2.2", "2026-12-28",
                 "新增「图片批量生成 PDF」：把自动截图那个文件夹里的图片一次性合成一个 PDF。\n" +
                 "  · 入口在「快捷键与设置」窗口下半张卡片「定时自动截图 / 自动点击截图」里，按钮叫「图片批量生成 PDF…」；用的就是这个卡片上的「保存到」文件夹（= 自动截图 / 自动点击截图的目录，随时可改，留空 = 软件所在文件夹）；\n" +
@@ -245,6 +251,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

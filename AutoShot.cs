@@ -155,36 +155,60 @@ namespace PinOCR
 
                     _clickPoint = picked.Value;
                     _badge?.SetClickPoint(picked.Value);
-                    _badge?.SetStatus("点击点选好了，开始点…");
+                    _badge?.SetStatus("点击点选好了，先拍一张，再开始点…");
                     Log.Write("autoshot clickpoint: " + picked.Value.X + "," + picked.Value.Y
                               + " region=" + _region);
                     await Task.Delay(250, token);
                 }
 
-                for (var i = 1; i <= _total; i++)
+                if (_mode == AutoShotMode.Click)
                 {
+                    // 点击模式：点击点通常是「下一页 / 刷新」，所以先拍一张"翻页前"的留底，
+                    // 之后每点一次再拍一张 —— 点 N 次得到 N+1 张（第 1 张是点之前，第 2 张起是点之后）。
                     if (token.IsCancellationRequested)
-                        break;
+                        return;
 
-                    if (_mode == AutoShotMode.Click)
+                    _badge?.SetStatus("翻页前先拍第 1 张…");
+                    CaptureOne();
+                    Log.Write("autoshot shot 1 (before any click) -> " + _shot);
+
+                    for (var i = 1; i <= _total; i++)
                     {
+                        if (token.IsCancellationRequested)
+                            break;
+
                         Native.LeftClickAt(_clickPoint.Value.X, _clickPoint.Value.Y);
                         _clicked = i;
+                        Log.Write("autoshot click " + i + "/" + _total + " at "
+                                  + _clickPoint.Value.X + "," + _clickPoint.Value.Y);
+
                         _badge?.SetStatus("已点 " + i + " / " + _total + " 次，等画面更新…");
                         await Task.Delay(_settleMs, token);
+
+                        if (token.IsCancellationRequested)
+                            break;
+
+                        CaptureOne();
+
+                        if (i < _total && !token.IsCancellationRequested)
+                            await Task.Delay(120, token);   // 拍完喘口气，紧接着点下一次
                     }
-                    else if (i > 1)
+                }
+                else
+                {
+                    for (var i = 1; i <= _total; i++)
                     {
-                        await Task.Delay(_intervalMs, token);
+                        if (token.IsCancellationRequested)
+                            break;
+
+                        if (i > 1)
+                            await Task.Delay(_intervalMs, token);
+
+                        if (token.IsCancellationRequested)
+                            break;
+
+                        CaptureOne();
                     }
-
-                    if (token.IsCancellationRequested)
-                        break;
-
-                    CaptureOne();
-
-                    if (_mode == AutoShotMode.Click && i < _total && !token.IsCancellationRequested)
-                        await Task.Delay(120, token);   // 拍完喘口气，紧接着点下一次
                 }
             }
             catch (TaskCanceledException)
@@ -216,7 +240,8 @@ namespace PinOCR
             ScreenCapture.SavePng(image, Path.Combine(_dir, name));
 
             _shot++;
-            _badge?.SetProgress(_shot);
+            _badge?.SetProgress(_shot, _clicked);
+            Log.Write("autoshot shot " + _shot + " (clicks=" + _clicked + ")");
         }
 
         internal int Shot => _shot;
@@ -255,7 +280,7 @@ namespace PinOCR
             if (_mode == AutoShotMode.Click)
             {
                 Toast.Show((byUser ? "自动点击截图已停止：" : "自动点击截图完成：")
-                           + "点了 " + _clicked + " 次、拍了 " + _shot + " 张\n保存在 " + _dir);
+                           + "点了 " + _clicked + " 次、拍了 " + _shot + " 张（第 1 张是点击之前）\n保存在 " + _dir);
             }
             else
             {
@@ -335,7 +360,7 @@ namespace PinOCR
 
             _progress = new TextBlock
             {
-                Text = isClick ? "已点 0 / " + total + " 次 · 已拍 0 张" : "已拍 0 / " + total + " 张",
+                Text = isClick ? "已点 0 / " + total + " 次 · 已拍 0 / " + (total + 1) + " 张" : "已拍 0 / " + total + " 张",
                 FontSize = 11.5,
                 Foreground = MutedBrush,
                 Margin = new Thickness(0, 3, 0, 0),
@@ -441,18 +466,20 @@ namespace PinOCR
                 _clickLine.Text = ClickLineText(point, _owner.SettleMs);
         }
 
-        internal void SetProgress(int shot)
+        internal void SetProgress(int shot, int clicks)
         {
             if (_progress == null)
                 return;
 
             _progress.Text = _owner.Mode == AutoShotMode.Click
-                ? "已点 " + shot + " / " + _owner.Total + " 次 · 已拍 " + shot + " 张"
+                ? "已点 " + clicks + " / " + _owner.Total + " 次 · 已拍 " + shot + " / " + (OwnerShots) + " 张"
                 : "已拍 " + shot + " / " + _owner.Total + " 张";
 
             if (_status != null)
                 _status.Visibility = Visibility.Collapsed;
         }
+
+        private int OwnerShots => _owner.Total + 1;
 
         internal void SetStatus(string text)
         {
@@ -464,6 +491,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

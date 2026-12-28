@@ -52,7 +52,7 @@
             <StackPanel>
                 <TextBlock Text="定时自动截图 / 自动点击截图" FontFamily="Microsoft YaHei UI" FontSize="12.5" FontWeight="SemiBold" Foreground="#1F2328" />
                 <TextBlock Margin="0,3,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
-                           Text="用法：截一张图贴到屏幕上 → 在贴图上右键。选「自动定时截图」= 按间隔自己拍；选「自动点击截图」= 触发后你把鼠标停到要点的按钮上按一下滚轮，那个点就是点击点（可以在区域外），之后每轮点一下、等画面更新再拍一张，点几次就拍几张。两种都只拍这张贴图的区域（不是全屏），右上角小牌子能随时停。" />
+                           Text="用法：截一张图贴到屏幕上 → 在贴图上右键。选「自动定时截图」= 按间隔自己拍；选「自动点击截图」= 触发后你把鼠标停到要点的按钮上按一下滚轮，那个点就是点击点（可以在区域外），之后先拍一张「点击前」的留底，再每轮点一下、等画面更新拍一张——点 N 次得到 N+1 张（第 1 张是翻页前那一屏）。两种都只拍这张贴图的区域（不是全屏），右上角小牌子能随时停。" />
 
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
@@ -140,4 +140,6 @@
         </Grid>
     </StackPanel>
 </Window>
+
+
 
