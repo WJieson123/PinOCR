@@ -721,6 +721,22 @@ namespace PinOCR
                 System.Windows.Threading.DispatcherPriority.Background);
         }
 
+        /// <summary>
+        /// 自动截图：同样取这张贴图占的屏幕矩形，撤掉贴图后以这块区域为基准定时连拍。
+        /// 区域固定成这张图的大小，不再拍整块屏幕；间隔/张数/保存目录走设置。
+        /// </summary>
+        private void AutoShotItem_Click(object sender, RoutedEventArgs e)
+        {
+            var width = (int)Math.Max(40, Math.Round(_source.PixelWidth * _zoom));
+            var height = (int)Math.Max(40, Math.Round(_source.PixelHeight * _zoom));
+            var region = new System.Drawing.Rectangle(
+                (int)Math.Round(_physLeft), (int)Math.Round(_physTop), width, height);
+
+            Close();
+            Dispatcher.BeginInvoke(new Action(() => App.StartAutoShotAt(region)),
+                System.Windows.Threading.DispatcherPriority.Background);
+        }
+
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
         private static AboutWindow _aboutWindow;

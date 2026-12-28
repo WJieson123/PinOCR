@@ -43,11 +43,6 @@
                      FontFamily="Consolas, Microsoft YaHei UI" FontSize="13" VerticalContentAlignment="Center"
                      IsReadOnly="True" PreviewKeyDown="Box_PreviewKeyDown" GotFocus="Box_GotFocus" />
 
-            <TextBlock Grid.Row="3" Grid.Column="0" Text="自动截图（定时连拍）" VerticalAlignment="Center"
-                       FontFamily="Microsoft YaHei UI" FontSize="13" />
-            <TextBox x:Name="AutoShotBox" Grid.Row="3" Grid.Column="1" Height="32" Margin="0,4"
-                     FontFamily="Consolas, Microsoft YaHei UI" FontSize="13" VerticalContentAlignment="Center"
-                     IsReadOnly="True" PreviewKeyDown="Box_PreviewKeyDown" GotFocus="Box_GotFocus" />
         </Grid>
 
         <TextBlock x:Name="StatusText" Margin="0,12,0,0" TextWrapping="Wrap"
@@ -57,7 +52,7 @@
             <StackPanel>
                 <TextBlock Text="定时自动截图" FontFamily="Microsoft YaHei UI" FontSize="12.5" FontWeight="SemiBold" Foreground="#1F2328" />
                 <TextBlock Margin="0,3,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
-                           Text="按自动截图热键开始连拍，再按一次停；拍的是整块屏幕（含多显示器），按时间命名存成 PNG。" />
+                           Text="用法：截一张图贴到屏幕上 → 在贴图上右键 →「自动截图」。之后就按这个贴图的区域定时连拍（区域多大就拍多大，不是全屏），右上角的小牌子能随时停。" />
 
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>

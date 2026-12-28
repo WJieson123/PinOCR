@@ -18,6 +18,8 @@
             <MenuItem x:Name="OcrItem" Header="文字识别（OCR）" Click="OcrItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="AnnoItem" Header="批注（画框 / 箭头 / 文字）" Click="AnnoItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="ScrollItem" Header="滚动截图（滚轮拼接成长图）" Click="ScrollItem_Click" />
+            <MenuItem x:Name="AutoShotItem" Header="自动截图（这块区域定时连拍）" Click="AutoShotItem_Click"
+                      ToolTipService.ToolTip="以这张贴图覆盖的区域为准，按设置在设置里定的间隔连拍 N 张，区域不变、不是全屏" />
             <Separator Style="{StaticResource MenuSeparatorStyle}" />
             <MenuItem Header="复制图片（含批注）" Click="CopyImage_Click" />
             <MenuItem Header="图片另存为…" Click="SaveAs_Click" />

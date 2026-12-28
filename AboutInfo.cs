@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.0.9";
+        public const string Version = "1.1.0";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,12 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.1.0", "2026-12-27",
+                "「自动截图」改到贴图右键菜单里，并且只拍这张图的那块区域，不再固定全屏：\n" +
+                "  · 用法：截一张图 → 贴到屏幕上 → 右键「自动截图（这块区域定时连拍）」；贴图自动收掉，就地按这块区域的宽高清点像素定时拍，区域多大就拍多大；\n" +
+                "  · 连拍时右上角浮一块小牌子：已拍几张 / 共几张、区域尺寸、存到哪个文件夹，右下角「停止连拍」随时收手；\n" +
+                "  · 原来托盘菜单里的「自动截图」和默认热键 Ctrl+F1 一并撤掉，避免又冒出「一点就拍整块屏幕」的误解；间隔、张数、保存目录仍在设置窗口里配（默认 1 秒一张、10 张、软件所在文件夹）；\n" +
+                "  · 文件命名不变：自动截图_年月日_时分秒_毫秒.png，拍满自动停并提示存放在哪。"),
             new Revision("1.0.9", "2026-12-25",
                 "修滚动截图「滚轮滚了、右边一直不拼接」——根因是拼接比对方向写反了：\n" +
                 "  · 原来拿「新帧的第 r+shift 行」去比「旧帧的第 r 行」，方向正好反过来，只有画面上下高度重复（文字行距成倍数）时才会碰巧对上，真实内容一滚就认不出来；\n" +
@@ -218,5 +224,6 @@ namespace PinOCR
         }
     }
 }
+
 
 

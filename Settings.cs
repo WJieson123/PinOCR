@@ -151,9 +151,6 @@ namespace PinOCR
         public HotkeySpec Paste { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F3 };
         public HotkeySpec Ocr { get; set; } = new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F4 };
 
-        /// <summary>定时自动截图：按一下开始连拍，按第二下停。</summary>
-        public HotkeySpec AutoSnip { get; set; } = new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL, VirtualKey = Keys.F1 };
-
         /// <summary>自动截图保存目录；留空 = exe 所在目录。</summary>
         public string AutoShotFolder { get; set; } = string.Empty;
 
@@ -224,7 +221,7 @@ namespace PinOCR
                             settings.NewbieTips = ParseBool(value, settings.NewbieTips);
                             break;
                         case "autosnip":
-                            settings.AutoSnip = HotkeySpec.Parse(value, settings.AutoSnip);
+                            // 老版本 ini 里的自动截图热键，1.1.0 起改由贴图右键菜单触发，读到就忽略
                             break;
                         case "autoshotdir":
                             settings.AutoShotFolder = value;
@@ -261,8 +258,7 @@ namespace PinOCR
                     "autopin=" + (AutoPinAfterSnip ? "1" : "0"),
                     "# newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净",
                     "newbie=" + (NewbieTips ? "1" : "0"),
-                    "# 定时自动截图：热键、保存目录（留空 = exe 所在目录）、间隔秒数、张数",
-                    "autosnip=" + AutoSnip.Text,
+                    "# 定时自动截图：在贴图上右键「自动截图」触发；这里配保存目录（留空 = exe 所在目录）、间隔秒数、张数",
                     "autoshotdir=" + (AutoShotFolder ?? string.Empty),
                     "autoshotinterval=" + Math.Max(1, AutoShotIntervalSeconds),
                     "autoshotcount=" + Math.Max(1, Math.Min(999, AutoShotCount))
@@ -282,7 +278,6 @@ namespace PinOCR
             Ocr = Ocr,
             AutoPinAfterSnip = AutoPinAfterSnip,
             NewbieTips = NewbieTips,
-            AutoSnip = AutoSnip,
             AutoShotFolder = AutoShotFolder,
             AutoShotIntervalSeconds = AutoShotIntervalSeconds,
             AutoShotCount = AutoShotCount

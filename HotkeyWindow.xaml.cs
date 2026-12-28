@@ -25,7 +25,6 @@ namespace PinOCR
             SnipBox.Text = _current.Snip.Text;
             PasteBox.Text = _current.Paste.Text;
             OcrBox.Text = _current.Ocr.Text;
-            AutoShotBox.Text = _current.AutoSnip.Text;
             AutoPinBox.IsChecked = _current.AutoPinAfterSnip;
             NewbieBox.IsChecked = _current.NewbieTips;
 
@@ -40,7 +39,7 @@ namespace PinOCR
 
         private void Highlight(TextBox box)
         {
-            foreach (var candidate in new[] { SnipBox, PasteBox, OcrBox, AutoShotBox })
+            foreach (var candidate in new[] { SnipBox, PasteBox, OcrBox })
                 candidate.BorderBrush = ReferenceEquals(candidate, box) ? ActiveBorder : NormalBorder;
         }
 
@@ -80,7 +79,6 @@ namespace PinOCR
             if (HotkeySpec.TryParse(SnipBox.Text, out var snip)) result.Snip = snip;
             if (HotkeySpec.TryParse(PasteBox.Text, out var paste)) result.Paste = paste;
             if (HotkeySpec.TryParse(OcrBox.Text, out var ocr)) result.Ocr = ocr;
-            if (HotkeySpec.TryParse(AutoShotBox.Text, out var autoSnip)) result.AutoSnip = autoSnip;
 
             result.AutoPinAfterSnip = AutoPinBox.IsChecked == true;
             result.NewbieTips = NewbieBox.IsChecked == true;
@@ -100,8 +98,7 @@ namespace PinOCR
             var settings = Collect();
 
             if (settings.Snip.Text == settings.Paste.Text || settings.Snip.Text == settings.Ocr.Text ||
-                settings.Paste.Text == settings.Ocr.Text || settings.AutoSnip.Text == settings.Snip.Text ||
-                settings.AutoSnip.Text == settings.Paste.Text || settings.AutoSnip.Text == settings.Ocr.Text)
+                settings.Paste.Text == settings.Ocr.Text)
             {
                 StatusText.Text = "三个热键不能重复，请改一个。";
                 return;
@@ -124,7 +121,6 @@ namespace PinOCR
             SnipBox.Text = defaults.Snip.Text;
             PasteBox.Text = defaults.Paste.Text;
             OcrBox.Text = defaults.Ocr.Text;
-            AutoShotBox.Text = defaults.AutoSnip.Text;
             AutoPinBox.IsChecked = defaults.AutoPinAfterSnip;
             NewbieBox.IsChecked = defaults.NewbieTips;
             FolderBox.Text = string.Empty;
@@ -147,4 +143,5 @@ namespace PinOCR
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
     }
 }
+
 

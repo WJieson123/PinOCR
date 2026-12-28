@@ -17,17 +17,9 @@ namespace PinOCR
         private Settings _settings;
         private readonly List<string> _hotkeyNotes = new List<string>();
         private string _snipShortcut = "托盘菜单";
-        private string _autoShotShortcut = "托盘菜单";
         private bool _autoSnipChanged;
         private bool _autoOcrChanged;
-        private bool _autoShotChanged;
         private int _pasteCount;
-
-        // 定时自动截图状态
-        private System.Windows.Threading.DispatcherTimer _autoShotTimer;
-        private string _autoShotDir;
-        private int _autoShotIndex;
-        private int _autoShotTotal;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -60,17 +52,15 @@ namespace PinOCR
             if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
                 _hotkeyNotes.Add(error);
 
-            if (_autoSnipChanged || _autoOcrChanged || _autoShotChanged)
+            if (_autoSnipChanged || _autoOcrChanged)
             {
                 _autoSnipChanged = false;
                 _autoOcrChanged = false;
-                _autoShotChanged = false;
                 _settings.Save();
-                Log.Write("hotkey auto-switched to snip=" + _settings.Snip.Text + " ocr=" + _settings.Ocr.Text
-                          + " autosnip=" + _settings.AutoSnip.Text);
+                Log.Write("hotkey auto-switched to snip=" + _settings.Snip.Text + " ocr=" + _settings.Ocr.Text);
             }
 
-            _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, StartAutoShot, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings,
+            _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings,
                 ToggleAutoPin, ToggleNewbieTips);
 
             // 命令行：--pin <图片路径> / --ocr <图片路径>，便于自动化验证
@@ -161,39 +151,6 @@ namespace PinOCR
             if (!ocrOk)
                 error = Append(error, "识别热键「" + settings.Ocr.Text + "」已被其他程序占用。");
 
-            var autoOk = _hotkeys.Register(settings.AutoSnip.Modifiers, settings.AutoSnip.VirtualKey,
-                "自动截图 " + settings.AutoSnip.Text, StartAutoShot);
-            var autoLabel = settings.AutoSnip.Text;
-
-            if (!autoOk && snipFallback)
-            {
-                var autoCandidates = new List<HotkeySpec>
-                {
-                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.F1 },
-                    new HotkeySpec { Modifiers = 0, VirtualKey = Keys.F7 },
-                    new HotkeySpec { Modifiers = HotkeySpec.MOD_CONTROL | HotkeySpec.MOD_ALT, VirtualKey = Keys.F7 }
-                };
-
-                foreach (var candidate in autoCandidates)
-                {
-                    if (candidate.Text == settings.AutoSnip.Text)
-                        continue;
-
-                    if (_hotkeys.Register(candidate.Modifiers, candidate.VirtualKey, "自动截图 " + candidate.Text, StartAutoShot))
-                    {
-                        autoOk = true;
-                        autoLabel = candidate.Text;
-                        settings.AutoSnip = candidate;
-                        _autoShotChanged = true;
-                        break;
-                    }
-                }
-            }
-
-            _autoShotShortcut = autoOk ? autoLabel : "托盘菜单";
-            if (!autoOk)
-                error = Append(error, "自动截图热键「" + settings.AutoSnip.Text + "」已被其他程序占用。");
-
             return snipOk;
         }
 
@@ -210,7 +167,7 @@ namespace PinOCR
                 _settings = next;
                 Tips.Enabled = next.NewbieTips;
                 next.Save();
-                _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text, _autoShotShortcut);
+                _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text);
                 _tray?.SetFlags(next.AutoPinAfterSnip, next.NewbieTips);
                 _hotkeyNotes.Clear();
                 return null;
@@ -218,7 +175,7 @@ namespace PinOCR
 
             RegisterAll(previous, true, out _);
             Tips.Enabled = previous.NewbieTips;
-            _tray?.SetShortcuts(_snipShortcut, previous.Paste.Text, previous.Ocr.Text, _autoShotShortcut);
+            _tray?.SetShortcuts(_snipShortcut, previous.Paste.Text, previous.Ocr.Text);
             _tray?.SetFlags(previous.AutoPinAfterSnip, previous.NewbieTips);
             return error ?? "热键注册失败，请换一个组合。";
         }
@@ -234,7 +191,7 @@ namespace PinOCR
             if (args == null || args.Length == 0)
                 return;
 
-            // 自动化验证用：--scroll x,y,w,h 直接进滚动截图；--autoshot 直接开始定时连拍
+            // 自动化验证用：--scroll x,y,w,h 进滚动截图；--autoshot x,y,w,h 以该区域定时连拍
             for (var i = 0; i < args.Length; i++)
             {
                 var name = args[i].ToLowerInvariant().TrimStart('-');
@@ -244,9 +201,9 @@ namespace PinOCR
                     return;
                 }
 
-                if (name == "autoshot")
+                if (name == "autoshot" && i + 1 < args.Length && TryParseRect(args[i + 1], out var shotRect))
                 {
-                    Dispatcher.BeginInvoke(new Action(StartAutoShot),
+                    Dispatcher.BeginInvoke(new Action(() => StartAutoShot(shotRect)),
                         System.Windows.Threading.DispatcherPriority.Background);
                     return;
                 }
@@ -468,93 +425,20 @@ namespace PinOCR
         }
 
         /// <summary>
-        /// 定时自动截图：按一次开始连拍（第一张立刻拍，之后按间隔），再按一次停。
-        /// 目录/间隔/张数都取自设置，默认 exe 同目录、1 秒一张、共 10 张。
+        /// 定时自动截图：以“这张贴图覆盖的屏幕区域”为基准连拍，区域不再固定全屏。
+        /// 入口在贴图右键菜单，目录/间隔/张数取自设置，默认 exe 同目录、1 秒一张、共 10 张。
         /// </summary>
-        private void StartAutoShot()
+        internal void StartAutoShot(System.Drawing.Rectangle region)
         {
-            if (_autoShotTimer != null)
-            {
-                StopAutoShot(true);
-                return;
-            }
-
-            var dir = string.IsNullOrWhiteSpace(_settings.AutoShotFolder)
-                ? (Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))
-                : _settings.AutoShotFolder;
-
-            try
-            {
-                Directory.CreateDirectory(dir);
-            }
-            catch (Exception ex)
-            {
-                Toast.Show("自动截图的保存文件夹不可用：" + ex.Message);
-                return;
-            }
-
-            _autoShotDir = dir;
-            _autoShotIndex = 0;
-            _autoShotTotal = Math.Max(1, Math.Min(999, _settings.AutoShotCount));
-            var seconds = Math.Max(1, _settings.AutoShotIntervalSeconds);
-
-            _autoShotTimer = new System.Windows.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(seconds)
-            };
-            _autoShotTimer.Tick += (s, e) => AutoShotTick();
-            _autoShotTimer.Start();
-
-            Toast.Show("开始自动截图：共 " + _autoShotTotal + " 张，每 " + seconds + " 秒一张\n保存到 " + dir
-                       + "\n再按一次「" + _settings.AutoSnip.Text + "」可随时停止");
-
-            AutoShotTick();
+            AutoShotSession.Start(region, _settings);
         }
 
-        private void AutoShotTick()
+        /// <summary>供 PinnedWindow 的右键菜单调用（不需要拿到 App 实例）。</summary>
+        internal static void StartAutoShotAt(System.Drawing.Rectangle region)
         {
-            if (_autoShotTimer == null)
-                return;
-
-            try
-            {
-                var bounds = System.Windows.Forms.SystemInformation.VirtualScreen;
-                var image = ScreenCapture.Capture(bounds);
-                var name = "自动截图_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".png";
-                ScreenCapture.SavePng(image, Path.Combine(_autoShotDir, name));
-            }
-            catch (Exception ex)
-            {
-                Log.Write("auto shot failed: " + ex.Message);
-                Toast.Show("自动截图失败：" + ex.Message);
-                StopAutoShot(false);
-                return;
-            }
-
-            _autoShotIndex++;
-            if (_autoShotIndex >= _autoShotTotal)
-                StopAutoShot(false);
+            if (Current is App app)
+                app.StartAutoShot(region);
         }
-
-        private void StopAutoShot(bool byUser)
-        {
-            if (_autoShotTimer == null)
-                return;
-
-            _autoShotTimer.Stop();
-            _autoShotTimer = null;
-
-            var done = _autoShotIndex;
-            Toast.Show(byUser
-                ? "自动截图已停止，已保存 " + done + " 张到 " + _autoShotDir
-                : "自动截图完成：共 " + done + " 张，保存在 " + _autoShotDir);
-
-            OnAutoShotFinished?.Invoke(done, _autoShotDir);
-        }
-
-        /// <summary>给自动化测试/后续扩展留的钩子。</summary>
-        internal static Action<int, string> OnAutoShotFinished;
-
         private void ShowAbout()
         {
             PinnedWindow.ShowAboutWindow();
@@ -562,6 +446,7 @@ namespace PinOCR
 
         private void ExitApp()
         {
+            AutoShotSession.StopAll();
             _hotkeys?.Dispose();
             _tray?.Dispose();
             Shutdown();
@@ -624,6 +509,7 @@ namespace PinOCR
         private static bool TrySetClipboardText(string text) => ClipboardHelper.SetText(text);
     }
 }
+
 
 
 
