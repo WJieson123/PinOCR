@@ -327,7 +327,7 @@ namespace PinOCR
             string[,] tools =
             {
                 { "1", "框" }, { "2", "圆" }, { "3", "实框" }, { "4", "实圆" }, { "5", "箭" },
-                { "6", "笔" }, { "7", "荧光" }, { "8", "马赛克" }, { "9", "文字" }, { "0", "橡皮" }
+                { "6", "笔" }, { "7", "荧光" }, { "8", "马赛克" }, { "9", "文字" }, { "0", "橡皮" }, { "B", "背擦（擦成透明）" }
             };
 
             for (var i = 0; i < tools.GetLength(0); i++)
@@ -353,11 +353,21 @@ namespace PinOCR
             content.Children.Add(Table(
                 new[] { 0.30, 0.70 },
                 new[] { "操作", "效果" },
-                new[] { "滚轮", "调线宽 / 字号；马赛克调方块大小" },
+                new[] { "滚轮", "调线宽 / 字号；马赛克调方块大小；背擦调笔头大小" },
+                new[] { "背擦（B）", "抹过的地方变透明，擦掉背景就是异形贴图；透明处默认点得穿" },
                 new[] { "颜色", "工具条上 12 个常用色，末尾彩虹块可调任意色" },
-                new[] { "Ctrl+Z", "撤销上一笔，也可点工具条上的「撤销」" },
+                new[] { "Ctrl+Z", "撤销上一笔（含背擦的那一笔），也可点工具条上的「撤销」" },
                 new[] { "拖动图元", "画完还能拖动位置，改的是手指/鼠标指着的那一笔" },
                 new[] { "Esc / 右键", "退出批注，批注会一起存进复制/另存的图片" }));
+
+            content.Children.Add(new TextBlock
+            {
+                Text = "复制/另存会把擦出来的透明一起带走（PNG 保 alpha；JPG 不支持透明）。透明 PNG 直接贴进来也是透明的。",
+                FontSize = 11,
+                Foreground = MutedBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
 
             return Card(content);
         }
@@ -555,6 +565,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

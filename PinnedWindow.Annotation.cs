@@ -55,6 +55,14 @@ namespace PinOCR
         private DrawingGroup _draft;
         private readonly DrawingGroup _live = new DrawingGroup();
 
+        /// <summary>撤销栈：一次操作可能是"加了一个标注"，也可能是"背景擦了一笔"。</summary>
+        private sealed class AnnoOp
+        {
+            public EraseOp Erase;
+        }
+
+        private readonly List<AnnoOp> _ops = new List<AnnoOp>();
+
         private bool _annoDrawing;
         private Point _annoStart;      // 原图像素
         private Point _annoLast;       // 拖动中的最后一个点（滚轮改线宽时用它重建预览）
@@ -121,7 +129,7 @@ namespace PinOCR
 
             BuildToolbar();
             RefreshToolSelection();
-            ShowAnnoHint("批注中：左键拖动绘制 · 工具条换工具/颜色（末尾彩虹块=自定义色）· 滚轮调线宽/字号 · Ctrl+Z 撤销 · Esc / 右键 退出");
+            ShowAnnoHint("批注中：左键拖动绘制 · 工具条换工具/颜色（末尾彩虹块=自定义色）· 滚轮调线宽/字号 · 「背擦」把背景擦成透明（B）· Ctrl+Z 撤销 · Esc / 右键 退出");
 
             Cursor = _annoTool == AnnoTool.Text ? Cursors.IBeam : Cursors.Cross;
 
@@ -209,7 +217,10 @@ namespace PinOCR
 
             _annoMode = false;
             _annoDrawing = false;
+            _erasingStroke = false;
+            _strokeOp = null;
             _draft = null;
+            HideEraseRing();
 
             AnnoImage.Visibility = Visibility.Collapsed;
             AnnoFrame.Visibility = Visibility.Collapsed;
@@ -284,6 +295,7 @@ namespace PinOCR
             AddToolButton(AnnoToolbarPanel, AnnoTool.Mosaic, "马", "马赛克，拖出一块（8）");
             AddToolButton(AnnoToolbarPanel, AnnoTool.Text, "字", "文字批注，点一下就能打字（9）");
             AddToolButton(AnnoToolbarPanel, AnnoTool.Eraser, "擦", "橡皮：点一下删掉那一笔（0）");
+            AddToolButton(AnnoToolbarPanel, AnnoTool.BgErase, "背擦", "背景擦：把抹过的地方擦成透明，擦出异形贴图（B）；滚轮调笔头大小，Ctrl+Z 可撤销");
 
             AnnoToolbarPanel.Children.Add(Separator());
 
@@ -464,6 +476,9 @@ namespace PinOCR
             if (_annoTool == AnnoTool.Mosaic)
                 return "块 " + _mosaicBlock + "（滚轮调）";
 
+            if (_annoTool == AnnoTool.BgErase)
+                return "笔头 " + (int)Math.Round(_eraseSize) + "（滚轮调）";
+
             return "线宽 " + _annoThickness.ToString("0.#") + "（滚轮调）";
         }
 
@@ -533,8 +548,22 @@ namespace PinOCR
                 return true;
             }
 
-            if (!IsThicknessTool(_annoTool))
+            if (!IsThicknessTool(_annoTool) && _annoTool != AnnoTool.BgErase)
                 return false;      // 橡皮 / 「字」但没在输入 → 不响应
+
+            // 背景擦：滚轮就是笔头大小（对象很明确 = 这个笔头，所以随时可调）
+            if (_annoTool == AnnoTool.BgErase)
+            {
+                var next = Math.Clamp(_eraseSize + direction * Math.Max(2, _eraseSize * 0.15), 6, 320);
+                if (Math.Abs(next - _eraseSize) < 0.5)
+                    return false;
+
+                _eraseSize = next;
+                UpdateEraseRing(ToDip(pxAtCursor), true);
+                ShowAnnoHint("背景擦笔头 " + (int)Math.Round(_eraseSize) + " px（滚轮调，擦过的地方是透明的）");
+                Log.Write("anno wheel: eraseSize=" + _eraseSize);
+                return true;
+            }
 
             // 2) 正在拖的那一笔：改线宽，预览当场重画
             if (_annoDrawing)
@@ -687,6 +716,16 @@ namespace PinOCR
             if (_editingShape != null)
                 return false;
 
+            // B = 背景擦（数字键 1~0 已经被十个工具占满了）
+            if (key == Key.B)
+            {
+                _annoTool = AnnoTool.BgErase;
+                RefreshToolSelection();
+                Cursor = Cursors.Cross;
+                HideEraseRing();
+                return true;
+            }
+
             var order = new[]
             {
                 AnnoTool.Rect, AnnoTool.Ellipse, AnnoTool.RectFill, AnnoTool.EllipseFill,
@@ -700,6 +739,7 @@ namespace PinOCR
             _annoTool = order[index];
             RefreshToolSelection();
             Cursor = _annoTool == AnnoTool.Text ? Cursors.IBeam : Cursors.Cross;
+            HideEraseRing();
             return true;
         }
 
@@ -713,6 +753,8 @@ namespace PinOCR
                 _annoTool = tool;
                 RefreshToolSelection();
                 Cursor = tool == AnnoTool.Text ? Cursors.IBeam : Cursors.Cross;
+                if (tool != AnnoTool.BgErase)
+                    HideEraseRing();
             });
 
             _toolButtons[tool] = button;
@@ -816,6 +858,13 @@ namespace PinOCR
                 return;
             }
 
+            if (_annoTool == AnnoTool.BgErase)
+            {
+                BeginEraseStroke(px);
+                AnnoLayer.CaptureMouse();
+                return;
+            }
+
             _annoDrawing = true;
             _annoStart = px;
             _annoLast = px;
@@ -827,10 +876,24 @@ namespace PinOCR
 
         private void AnnoLayer_MouseMove(object sender, MouseEventArgs e)
         {
-            if (!_annoMode || !_annoDrawing)
+            if (!_annoMode)
+                return;
+
+            // 背景擦：不管有没有按下，笔头光圈都跟着鼠标走
+            if (_annoTool == AnnoTool.BgErase)
+                UpdateEraseRing(e.GetPosition(AnnoLayer), true);
+
+            if (!_annoDrawing && !_erasingStroke)
                 return;
 
             var px = ToPixels(e.GetPosition(AnnoLayer));
+
+            if (_erasingStroke)
+            {
+                ContinueEraseStroke(px);
+                return;
+            }
+
             var rect = RectFrom(_annoStart, px);
             _annoLast = px;
 
@@ -855,7 +918,18 @@ namespace PinOCR
 
         private void AnnoLayer_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (!_annoMode || !_annoDrawing)
+            if (!_annoMode)
+                return;
+
+            if (_erasingStroke)
+            {
+                e.Handled = true;
+                EndEraseStroke();
+                AnnoLayer.ReleaseMouseCapture();
+                return;
+            }
+
+            if (!_annoDrawing)
                 return;
 
             e.Handled = true;
@@ -925,6 +999,7 @@ namespace PinOCR
         {
             _shapes.Add(shape);
             _committed.Children.Add(AnnoRenderer.Build(shape));
+            _ops.Add(new AnnoOp());        // 空 = 这一笔是"加了个标注"，撤销就删它
             AnnoImage?.Refresh();
             Log.Write("anno add: " + shape.Tool + " total=" + _shapes.Count);
         }
@@ -943,22 +1018,37 @@ namespace PinOCR
         private void UndoAnno()
         {
             CommitAnnoText();
+            if (_ops.Count == 0)
+                return;
+
+            var last = _ops[_ops.Count - 1];
+            _ops.RemoveAt(_ops.Count - 1);
+
+            // 上一手是背景擦：把像素还原
+            if (last.Erase != null)
+            {
+                _eraseOps.Remove(last.Erase);
+                UndoErase(last.Erase);
+                return;
+            }
+
             if (_shapes.Count == 0)
                 return;
 
-            var last = _shapes[_shapes.Count - 1];
+            var shape = _shapes[_shapes.Count - 1];
             _shapes.RemoveAt(_shapes.Count - 1);
             if (_committed.Children.Count > 0)
                 _committed.Children.RemoveAt(_committed.Children.Count - 1);
 
             AnnoImage?.Refresh();
-            Log.Write("anno undo: " + last.Tool + " left=" + _shapes.Count);
+            Log.Write("anno undo: " + shape.Tool + " left=" + _shapes.Count);
         }
 
         private void ClearAnno()
         {
             _shapes.Clear();
             _committed.Children.Clear();
+            _ops.Clear();
             ClearDraft();
             Log.Write("anno clear");
         }
@@ -1131,9 +1221,11 @@ namespace PinOCR
         {
             CommitAnnoText();
             var image = RenderComposite();
-            var ok = ClipboardHelper.SetImage(image);
+            // 先放常规位图（兼容所有接收方），再补一个 PNG 流：Windows 11 画图、Chrome、Office、
+            // 微信/钉钉这些程序读 PNG 就能保住「背擦」擦出来的透明，粘过去还是异形
+            var ok = ClipboardHelper.SetImage(image, keepAlpha: true);
             ShowAnnoHint(ok
-                ? "已复制带批注的图片（" + image.PixelWidth + "×" + image.PixelHeight + "）"
+                ? "已复制带批注的图片（" + image.PixelWidth + "×" + image.PixelHeight + "，透明处已保留 PNG）"
                 : "复制失败：剪贴板被其他程序占用，再点一次试试");
             Log.Write("anno copy: ok=" + ok + " shapes=" + _shapes.Count);
         }
@@ -1162,7 +1254,9 @@ namespace PinOCR
                 using (var stream = File.Create(dialog.FileName))
                     encoder.Save(stream);
 
-                ShowAnnoHint("已保存：" + dialog.FileName);
+                ShowAnnoHint(Path.GetExtension(dialog.FileName).ToLowerInvariant() == ".jpg"
+                    ? "已保存：" + dialog.FileName + "（JPG 不支持透明，异形边缘会变成白底；想保透明存 PNG）"
+                    : "已保存：" + dialog.FileName);
             }
             catch (Exception ex)
             {

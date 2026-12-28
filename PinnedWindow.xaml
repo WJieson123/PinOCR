@@ -61,6 +61,14 @@
                     MouseMove="AnnoLayer_MouseMove"
                     MouseLeftButtonUp="AnnoLayer_MouseLeftButtonUp" />
 
+            <!-- 背景擦的笔头光圈：跟着鼠标，直观看出这一下擦多大一块 -->
+            <Canvas x:Name="EraseRingHost" Visibility="Visible" IsHitTestVisible="False">
+                <Ellipse x:Name="EraseRing" Visibility="Collapsed"
+                         Stroke="#FFFFFFFF" StrokeThickness="1.2" Fill="#22FFFFFF" />
+                <Ellipse x:Name="EraseRingInner" Visibility="Collapsed"
+                         Stroke="#991E2530" StrokeThickness="1" />
+            </Canvas>
+
             <!-- 批注时给贴图描一圈边，方便看清图片的边界（同一场景下贴图和背景容易混成一片） -->
             <Border x:Name="AnnoFrame" Visibility="Collapsed" IsHitTestVisible="False"
                     BorderBrush="#FF3B9EFF" BorderThickness="1" />

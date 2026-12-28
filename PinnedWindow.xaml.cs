@@ -24,7 +24,7 @@ namespace PinOCR
         private static readonly Brush BandPick = new SolidColorBrush(Color.FromArgb(0x5E, 0x3B, 0x9E, 0xFF));
         private static readonly Brush BandPickEdge = new SolidColorBrush(Color.FromRgb(0x3B, 0x9E, 0xFF));
 
-        private readonly BitmapSource _source;
+        private BitmapSource _source;    // 第一次「背景擦」后会换成可写位图（擦出的透明要能一直留着）
         private double _zoom;
         private double _physLeft;
         private double _physTop;

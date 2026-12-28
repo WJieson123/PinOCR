@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.2.4";
+        public const string Version = "1.3.0";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,13 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.3.0", "2026-12-28",
+                "批注新增「背景擦」，擦掉的地方变透明，贴图可以做成异形；透明 PNG 直接贴也是透明的。\n" +
+                "  · 工具条「背擦」（快捷键 B）：按住左键抹，抹过的像素 alpha 变 0，当场透出下面的桌面；边缘留 1px 羽化，异形轮廓不至于锯齿；\n" +
+                "  · 鼠标处有一圈笔头光圈，滚轮改笔头直径（6~320 px），工具条读数「笔头 N」；\n" +
+                "  · Ctrl+Z 按「一笔」撤销（背擦和普通标注共用一个撤销栈），撤销后像素原样还原；\n" +
+                "  · 透明处默认「点得穿」（WM_NCHITTEST 返回 HTTRANSPARENT），异形贴图不挡下面的窗口；整图全透明时自动恢复可点，避免关不掉；\n" +
+                "  · 复制到剪贴板同时放位图与 PNG（保 alpha），另存 PNG 保透明、JPG 会白底；透明 PNG 贴图直接透出桌面。"),
             new Revision("1.2.4", "2026-12-28",
                 "修复托盘菜单里「截图后直接贴到屏幕」「新手模式」勾上/没勾上看起来一模一样。\n" +
                 "  · 原因：菜单为了紧凑关掉了左侧图标栏（ShowImageMargin=false），而勾选框所在的列默认也是关的，两列都没有 → 勾选状态根本没地方画；\n" +
@@ -256,6 +263,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 

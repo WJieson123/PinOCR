@@ -18,7 +18,9 @@ namespace PinOCR
         Highlight,
         Mosaic,
         Text,
-        Eraser
+        Eraser,
+        /// <summary>背景擦：把抹过的像素擦成透明（alpha=0），擦完就是异形贴图。</summary>
+        BgErase
     }
 
     /// <summary>线型：实线 / 虚线 / 点线 / 点划线。</summary>

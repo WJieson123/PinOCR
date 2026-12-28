@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace PinOCR
@@ -95,16 +97,50 @@ namespace PinOCR
             return false;
         }
 
-        public static bool SetImage(BitmapSource image)
+        // PNG 流要保持可读，放在静态字段里挂着，别让 GC 提前收掉
+        private static MemoryStream _pngPayload;
+
+        /// <summary>
+        /// 放一张图到剪贴板。keepAlpha=true 时额外补一个 "PNG" 格式：
+        /// 常规位图（DIB）没有透明通道，只有"背擦"擦出来的异形图 / 透明 PNG
+        /// 需要靠这个 PNG 流才能把 alpha 带到别的软件里。
+        /// </summary>
+        public static bool SetImage(BitmapSource image, bool keepAlpha = false)
         {
             if (image == null)
                 return false;
+
+            var hasAlpha = keepAlpha && HasAlpha(image);
 
             for (var attempt = 0; attempt < 4; attempt++)
             {
                 try
                 {
-                    Clipboard.SetImage(image);
+                    // 一个 DataObject 里同时放"常规位图"和"PNG 流"：
+                    // 只放位图（DIB）没有透明通道；分两次 Set 会整份替换剪贴板，最后只剩 PNG，
+                    // 粘到只认位图的程序里就变成"没有图片"。所以必须一次性放进去。
+                    var data = new DataObject();
+                    data.SetImage(image);
+
+                    if (hasAlpha)
+                    {
+                        try
+                        {
+                            var stream = new MemoryStream();
+                            var encoder = new PngBitmapEncoder();
+                            encoder.Frames.Add(BitmapFrame.Create(image));
+                            encoder.Save(stream);
+                            stream.Position = 0;
+                            _pngPayload = stream;
+                            data.SetData(PngFormat, stream);
+                        }
+                        catch
+                        {
+                            // PNG 那一路放不进去也不影响位图
+                        }
+                    }
+
+                    Clipboard.SetDataObject(data, true);
                     return true;
                 }
                 catch
@@ -116,5 +152,38 @@ namespace PinOCR
 
             return false;
         }
+
+        private const string PngFormat = "PNG";
+
+        private static bool HasAlpha(BitmapSource image)
+        {
+            try
+            {
+                if (image.Format == PixelFormats.Bgra32 || image.Format == PixelFormats.Pbgra32
+                    || image.Format == PixelFormats.Rgba64 || image.Format == PixelFormats.Prgba64)
+                {
+                    var w = image.PixelWidth;
+                    var h = image.PixelHeight;
+                    var stride = w * 4;
+                    var buffer = new byte[stride * h];
+                    var probe = image.Format == PixelFormats.Bgra32 || image.Format == PixelFormats.Pbgra32
+                        ? image
+                        : new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
+                    probe.CopyPixels(buffer, stride, 0);
+
+                    for (var i = 3; i < buffer.Length; i += 4)
+                    {
+                        if (buffer[i] != 255)
+                            return true;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return false;
+        }
     }
 }
+

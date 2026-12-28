@@ -236,6 +236,86 @@ namespace PinOCR
                     return;
                 }
 
+                // 自动化验证用：--copytest <图片> 擦一个洞后复制到剪贴板，核对 PNG（保透明）格式
+                if (name == "copytest" && i + 1 < args.Length && System.IO.File.Exists(args[i + 1]))
+                {
+                    var copyPath = args[i + 1];
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var image = ScreenCapture.FromFile(copyPath);
+                            var win = new PinnedWindow(image, 80, 80);
+                            win.Show();
+                            win.RunCopyTest();
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("copytest failed: " + ex.Message);
+                        }
+
+                        Shutdown();
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
+                // 自动化验证用：--anno <图片> 直接把图贴出来并进批注态（截图核工具条/笔头光圈用）
+                if (name == "anno" && i + 1 < args.Length && System.IO.File.Exists(args[i + 1]))
+                {
+                    var annoPath = args[i + 1];
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var image = ScreenCapture.FromFile(annoPath);
+                            var win = new PinnedWindow(image, 120, 120);
+                            win.Show();
+                            win.SelectToolForTest(AnnoTool.BgErase);
+                            Log.Write("annoui: shown " + annoPath);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("annoui failed: " + ex.Message);
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
+                // 自动化验证用：--bgtest <图片> <"x1,y1;x2,y2;..."> <输出目录>
+                // 在批注态用「背景擦」沿折线擦一遍，输出擦过/撤销后两张 PNG，并核对透明像素数量
+                if (name == "bgtest" && i + 2 < args.Length)
+                {
+                    var imgPath = args[i + 1];
+                    var poly = args[i + 2];
+                    var outDir = i + 3 < args.Length ? args[i + 3] : System.IO.Path.GetTempPath();
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var pts = new List<System.Windows.Point>();
+                            foreach (var pair in poly.Split(';'))
+                            {
+                                var xy = pair.Split(',');
+                                pts.Add(new System.Windows.Point(double.Parse(xy[0]), double.Parse(xy[1])));
+                            }
+
+                            var image = ScreenCapture.FromFile(imgPath);
+                            var win = new PinnedWindow(image, 60, 60);
+                            win.Show();
+                            win.RunBgEraseTest(System.IO.Path.Combine(outDir, "bgerase-擦过.png"),
+                                System.IO.Path.Combine(outDir, "bgerase-撤销后.png"), pts.ToArray(), 46);
+                            Log.Write("bgtest done");
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("bgtest failed: " + ex.Message);
+                        }
+
+                        Shutdown();
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
                 // 自动化验证用：--topdf <文件夹> 把该文件夹里的图片合成 PDF（与设置窗口按钮同一套逻辑）
                 if (name == "topdf" && i + 1 < args.Length)
                 {
@@ -603,6 +683,7 @@ namespace PinOCR
         private static bool TrySetClipboardText(string text) => ClipboardHelper.SetText(text);
     }
 }
+
 
 
 
