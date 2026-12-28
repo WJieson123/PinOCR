@@ -227,6 +227,15 @@ namespace PinOCR
                     }
                 }
 
+                // 自动化验证用：--traymenu x,y 把托盘菜单显示在指定位置，方便截图核对两个开关的勾选状态
+                if (name == "traymenu" && i + 1 < args.Length && TryParseRect(args[i + 1], out var menuRect))
+                {
+                    Dispatcher.BeginInvoke(new Action(() =>
+                        _tray?.ShowMenuAt(new System.Drawing.Point(menuRect.X, menuRect.Y))),
+                        System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
                 // 自动化验证用：--topdf <文件夹> 把该文件夹里的图片合成 PDF（与设置窗口按钮同一套逻辑）
                 if (name == "topdf" && i + 1 < args.Length)
                 {

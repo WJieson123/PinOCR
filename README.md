@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.2.3](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.2.3/PinOCR.exe)（75,528,790 B）
-- 校验：`SHA256 DBE7A5D9E3CEADB9314146C8832EA0B4AAB54A3738F132505BC83EEA31528CD9`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.2.3/Usage-zhCN.md)
+- 最新版：[Releases · v1.2.4](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.2.4/PinOCR.exe)（75,529,470 B）
+- 校验：`SHA256 65B2CA3D9F809E7FD8E63BFA102BB4317A2EBFDE380CF295344E22F8CC2E6D60`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.2.4/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -83,6 +83,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## 联系
 
 作者：WJieson　邮箱：WJieson@163.com（商用授权、问题反馈均可用此邮箱）
+
 
 
 

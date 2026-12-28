@@ -24,7 +24,9 @@ namespace PinOCR
             _toggleAutoPin = toggleAutoPin;
             _toggleNewbie = toggleNewbie;
 
-            var menu = new ContextMenuStrip { Font = font, ShowImageMargin = false };
+            // ShowCheckMargin 必须开：ContextMenuStrip 默认是 false，而这里又把左侧图标栏 ShowImageMargin 关了，
+            // 两个都为 false 时下面两个开关的勾选没有任何绘制位置 —— 勾上/没勾上看起来一模一样。
+            var menu = new ContextMenuStrip { Font = font, ShowImageMargin = false, ShowCheckMargin = true };
             _snipItem = new ToolStripMenuItem("截图并贴图    " + current.Snip.Text, null, (s, e) => snip());
             _pasteItem = new ToolStripMenuItem("贴图：用剪贴板图片    " + current.Paste.Text, null, (s, e) => paste());
             _ocrItem = new ToolStripMenuItem("识别剪贴板图片文字    " + current.Ocr.Text, null, (s, e) => ocrClipboard());
@@ -34,17 +36,19 @@ namespace PinOCR
             menu.Items.Add(new ToolStripSeparator());
 
             // 两个开关直接放托盘上，随手一切就生效，不用进设置窗口
-            _autoPinItem = new ToolStripMenuItem("截图后直接贴到屏幕", null, (s, e) => _toggleAutoPin?.Invoke())
+            // 除了左侧勾选框，文字后面还挂一个「已开 / 已关」：不同 Windows 主题下勾选框的样式差异很大
+            // （有的只有一条细线），靠文字把状态再说一遍，一眼就能分辨。
+            _autoPinItem = new ToolStripMenuItem(ToggleText(AutoPinLabel, current.AutoPinAfterSnip), null, (s, e) => _toggleAutoPin?.Invoke())
             {
                 CheckOnClick = false,
                 Checked = current.AutoPinAfterSnip,
-                ToolTipText = "不勾选 = 截图只复制到剪贴板，方便直接粘到别的软件"
+                ToolTipText = "已开 = 截图后直接贴到屏幕上；已关 = 截图只复制到剪贴板，方便直接粘到别的软件"
             };
-            _newbieItem = new ToolStripMenuItem("新手模式（显示操作提示）", null, (s, e) => _toggleNewbie?.Invoke())
+            _newbieItem = new ToolStripMenuItem(ToggleText(NewbieLabel, current.NewbieTips), null, (s, e) => _toggleNewbie?.Invoke())
             {
                 CheckOnClick = false,
                 Checked = current.NewbieTips,
-                ToolTipText = "关掉后贴图上的操作提示和快捷键提示都不再弹出"
+                ToolTipText = "已开 = 贴图、批注时显示操作提示；已关 = 提示都不再弹，界面更干净"
             };
             menu.Items.Add(_autoPinItem);
             menu.Items.Add(_newbieItem);
@@ -78,13 +82,39 @@ namespace PinOCR
                 _ocrItem.Text = "识别剪贴板图片文字    " + ocrShortcut;
         }
 
+        private const string AutoPinLabel = "截图后直接贴到屏幕";
+        private const string NewbieLabel = "新手模式（显示操作提示）";
+
+        /// <summary>开关项文字：名字 + 空格补到同一列 + 「已开 / 已关」，让两行的状态右对齐、好扫读。</summary>
+        private static string ToggleText(string label, bool on)
+        {
+            const int column = 14; // 按全角字符数对齐
+            var pad = new string('　', Math.Max(1, column - label.Length));
+            return label + pad + (on ? "已开" : "已关");
+        }
+
         /// <summary>两个开关的值变了（托盘点、设置窗口改）以后同步勾选状态。</summary>
         public void SetFlags(bool autoPinAfterSnip, bool newbieTips)
         {
             if (_autoPinItem != null)
+            {
                 _autoPinItem.Checked = autoPinAfterSnip;
+                _autoPinItem.Text = ToggleText(AutoPinLabel, autoPinAfterSnip);
+            }
+
             if (_newbieItem != null)
+            {
                 _newbieItem.Checked = newbieTips;
+                _newbieItem.Text = ToggleText(NewbieLabel, newbieTips);
+            }
+        }
+
+        /// <summary>仅测试用：把托盘菜单显示在屏幕指定位置，方便截图核对勾选状态。</summary>
+        internal void ShowMenuAt(System.Drawing.Point location)
+        {
+            var menu = _notifyIcon == null ? null : _notifyIcon.ContextMenuStrip;
+            if (menu != null)
+                menu.Show(location);
         }
 
         private static Icon CreateIcon()

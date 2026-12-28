@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.2.3";
+        public const string Version = "1.2.4";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,11 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.2.4", "2026-12-28",
+                "修复托盘菜单里「截图后直接贴到屏幕」「新手模式」勾上/没勾上看起来一模一样。\n" +
+                "  · 原因：菜单为了紧凑关掉了左侧图标栏（ShowImageMargin=false），而勾选框所在的列默认也是关的，两列都没有 → 勾选状态根本没地方画；\n" +
+                "  · 现在打开勾选框列，勾上就是标准的对勾；同时也把状态写进文字：「截图后直接贴到屏幕　　已开 / 已关」，换主题也认得出来；\n" +
+                "  · 在设置窗口、使用说明里改了开关，托盘菜单的勾和「已开 / 已关」会立刻跟着变。"),
             new Revision("1.2.3", "2026-12-28",
                 "自动点击截图：开点之前先拍一张，避免漏掉「翻页前」那一屏。\n" +
                 "  · 点击点通常是「下一页 / 刷新」，所以现在选好点击点后先拍第 1 张（还没点），再开始「点一下 → 等刷新 → 拍一张」；\n" +
@@ -251,6 +256,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 
