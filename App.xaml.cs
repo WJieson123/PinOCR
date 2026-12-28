@@ -226,6 +226,29 @@ namespace PinOCR
                         return;
                     }
                 }
+
+                // 自动化验证用：--topdf <文件夹> 把该文件夹里的图片合成 PDF（与设置窗口按钮同一套逻辑）
+                if (name == "topdf" && i + 1 < args.Length)
+                {
+                    var folder = args[i + 1];
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var pdf = ImagePdf.Build(folder);
+                            Log.Write("topdf: " + pdf.Path + " pages=" + pdf.Pages + " bytes=" + pdf.Bytes);
+                            Toast.Show("图片已合成 PDF：" + pdf.Pages + " 页\n" + pdf.Path);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("topdf failed: " + ex.Message);
+                            Toast.Show("生成 PDF 失败：" + ex.Message);
+                        }
+
+                        Shutdown();
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
             }
 
             foreach (var raw in args)

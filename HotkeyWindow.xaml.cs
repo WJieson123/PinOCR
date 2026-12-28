@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -147,8 +148,43 @@ namespace PinOCR
         }
 
         private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>
+        /// 图片批量生成 PDF：用上面那个「保存到」文件夹（= 自动截图/自动点击截图的目录），
+        /// 把里面的图片按文件名顺序合成 all-年月日_时分秒.pdf，仍放同一文件夹。
+        /// </summary>
+        private async void Pdf_Click(object sender, RoutedEventArgs e)
+        {
+            var folder = (FolderBox.Text ?? string.Empty).Trim();
+            if (folder.Length == 0)
+                folder = Path.GetDirectoryName(Environment.ProcessPath) ?? string.Empty;
+
+            PdfButton.IsEnabled = false;
+            PdfHint.Text = "正在合成 PDF…";
+            StatusText.Text = string.Empty;
+
+            try
+            {
+                var dir = folder;
+                var result = await System.Threading.Tasks.Task.Run(() => ImagePdf.Build(dir));
+
+                PdfHint.Text = "已生成 " + result.Path + "（" + result.Pages + " 页，"
+                               + (result.Bytes / 1024.0 / 1024.0).ToString("0.##") + " MB）";
+                Toast.Show("图片已合成 PDF：" + result.Pages + " 页\n" + result.Path);
+            }
+            catch (Exception ex)
+            {
+                PdfHint.Text = "生成失败：" + ex.Message;
+                Toast.Show("生成 PDF 失败：" + ex.Message);
+            }
+            finally
+            {
+                PdfButton.IsEnabled = true;
+            }
+        }
     }
 }
+
 
 
 

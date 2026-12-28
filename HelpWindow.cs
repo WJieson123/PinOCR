@@ -251,6 +251,17 @@ namespace PinOCR
                 Margin = new Thickness(0, 8, 0, 0)
             });
 
+            content.Children.Add(new TextBlock
+            {
+                Text = "同一窗口下半张卡片里还有：自动截图 / 自动点击截图的文件夹、间隔、张数、点击次数、点后等待，"
+                       + "以及「图片批量生成 PDF…」——把这个文件夹里的图片按文件名顺序合成 all-年月日_时分秒.pdf，"
+                       + "仍放在同一文件夹，不会覆盖旧的。",
+                FontSize = 11,
+                Foreground = MutedBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+
             return Card(content);
         }
 

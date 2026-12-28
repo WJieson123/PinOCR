@@ -9,10 +9,10 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.2.1](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.2.1/PinOCR.exe)（75,523,614 B）
-- 校验：`SHA256 7E79D5AC2768339AC0A2AA5F9F60E50154BC56379B4D83CAEEC8D9E879C5F25B`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.2.1/Usage-zhCN.md)
+- 最新版：[Releases · v1.2.2](https://github.com/WJieson123/PinOCR/releases/latest)
+- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.2.2/PinOCR.exe)（75,528,194 B）
+- 校验：`SHA256 14F847B392567260119FE3846ACF22643E2DBEF141E0BD1B4F66098B573E7C12`
+- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.2.2/Usage-zhCN.md)
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -26,6 +26,7 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字共 10 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 滚动截图 | 贴图上右键 →「滚动截图」，原来是长内容一屏滚不完时：选区框内的滚轮直接交给下面的软件，右边预览实时拼接变长，最后确认贴图 / 保存 PNG / 取消 |
 | 自动截图（定时） | 贴图上右键 →「自动定时截图」：**只拍这张图覆盖的那块区域**（不拍全屏），按设置的间隔连拍 N 张存成 PNG（默认 1 秒一张、10 张，存软件所在文件夹）；区域外侧小牌子显示进度、可随时停 |
+| 图片批量生成 PDF | 托盘右键 →「快捷键与设置」→「定时自动截图 / 自动点击截图」卡片 →「图片批量生成 PDF…」：把该文件夹（就是自动截图的保存目录，可改）里的 png/jpg/bmp/gif/tif 按文件名顺序合成 **all-年月日_时分秒.pdf**，一图一页，仍放同一文件夹；自写 PDF 写入器，不依赖外部程序、不联网 |
 | 自动截图（点击） | 贴图上右键 →「自动点击截图」→ **鼠标停在要点的位置按一下滚轮**选定点击点（**可以点截图区域外**的按钮，中键会被吞掉不会触发页面自动滚动），之后每轮"点一下 → 等页面刷新 → 拍一张"，共点 N 次拍 N 张（默认 10 次、点后等 700 ms）；选点时按 Esc 取消，结束时鼠标自动归位 |
 | 快捷键 | 默认截图 `F1`、贴剪贴板图片 `F3`、识别剪贴板图片 `F4`，全部可在「快捷键设置」里手动改 |
 | 截图后行为 | 可选择截完直接贴到屏幕（默认）或只复制到剪贴板不贴屏，方便直接粘到别的软件 |
@@ -82,6 +83,8 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## 联系
 
 作者：WJieson　邮箱：WJieson@163.com（商用授权、问题反馈均可用此邮箱）
+
+
 
 
 

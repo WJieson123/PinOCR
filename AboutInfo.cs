@@ -8,7 +8,7 @@ namespace PinOCR
     {
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
-        public const string Version = "1.2.1";
+        public const string Version = "1.2.2";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -101,6 +101,14 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.2.2", "2026-12-28",
+                "新增「图片批量生成 PDF」：把自动截图那个文件夹里的图片一次性合成一个 PDF。\n" +
+                "  · 入口在「快捷键与设置」窗口下半张卡片「定时自动截图 / 自动点击截图」里，按钮叫「图片批量生成 PDF…」；用的就是这个卡片上的「保存到」文件夹（= 自动截图 / 自动点击截图的目录，随时可改，留空 = 软件所在文件夹）；\n" +
+                "  · 收该文件夹里的 png / jpg / jpeg / bmp / gif / tif，按文件名排序（截图名带时间戳，所以就是拍摄顺序），一图一页；\n" +
+                "  · 输出到同一文件夹，名字 all-年月日_时分秒.pdf；用时间戳命名，反复点不会覆盖上一份（同一秒连点自动加 -1、-2）；\n" +
+                "  · 页面尺寸按 96 DPI 折算，打印 100% 时基本等于屏幕上的大小，不裁切、不加白边；\n" +
+                "  · PDF 由内置的写入器直接生成（图片以 JPEG 内嵌），不依赖 Office / Ghostscript 等外部程序，也不联网；生成完按钮下面与右下角气泡都会显示页数和大小，出错当场红字说明；\n" +
+                "  · 使用说明新增 §2.5 讲这个功能，并把自动定时截图 / 自动点击截图的适用场景补全。"),
             new Revision("1.2.1", "2026-12-28",
                 "自动点击截图改成「按一下滚轮选点击点」，点击点可以落在截图区域之外，能点的按钮不再受区域限制。\n" +
                 "  · 右键 →「自动点击截图」后先不拍，牌子上提示「鼠标移到要点的位置（可以在区域外），按一下滚轮」；你在目标按钮上按一下滚轮，那一点（屏幕物理坐标）就成了点击点，然后才开始「点一下 → 等刷新 → 拍一张」的循环；\n" +
@@ -237,6 +245,7 @@ namespace PinOCR
         }
     }
 }
+
 
 
 
