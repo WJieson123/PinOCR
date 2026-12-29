@@ -3,16 +3,22 @@
 Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小图 → 右键识别文字 / 圈画批注**。
 识别结果落在图片原位（不另开窗口），批注可撤销、可复制、可另存。
 
-单文件绿色版，**不联网、不上传图片**，文字识别走 Windows 自带的本地 OCR 引擎。
+单文件绿色版，**不联网、不上传图片**；文字识别默认用 Windows 自带 OCR，也可选用外置的本地 PaddleOCR V5（设置里切换，找不到组件自动回退 Windows）。
 
 ## 下载
 
 直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
 
-- 最新版：[Releases · v1.3.0](https://github.com/WJieson123/PinOCR/releases/latest)
-- 直链：[PinOCR.exe](https://github.com/WJieson123/PinOCR/releases/download/v1.3.0/PinOCR.exe)（75,534,751 B，SHA256 `85F6EDC4E2FE16F5416B01C8C93292D9621F1DDAFC7134AB94940DA397237F80`）
-- 校验：`SHA256 65B2CA3D9F809E7FD8E63BFA102BB4317A2EBFDE380CF295344E22F8CC2E6D60`
-- 使用文档：[Usage-zhCN.md](https://github.com/WJieson123/PinOCR/releases/download/v1.3.0/Usage-zhCN.md)
+- 最新版：[Releases · latest](https://github.com/WJieson123/PinOCR/releases/latest)
+- 主程序（必下）：`PinOCR.exe`，约 72MB，单文件自包含，无需装 .NET
+- 可选组件：`PaddleOCR.zip`，外置 PaddleOCR V5 模型与运行时（约 400MB 解压后）；只用 Windows 自带 OCR 可不下载
+- 使用文档：`Usage-zhCN.md`
+
+### PaddleOCR 安装（可选）
+
+1. 解压 `PaddleOCR.zip`，得到 `PaddleOCR` 文件夹；
+2. 把它放到 `PinOCR.exe` 同级目录（或在「快捷键与设置 → 文字识别 → Paddle 组件目录」里指定解压位置）；
+3. 在识别引擎里选 `PaddleOCR V5` 即可。没放组件或加载失败时，会自动回退 Windows 自带 OCR。
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -21,8 +27,10 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 功能 | 说明 |
 | --- | --- |
 | 框选贴图 | 全屏冻结后拖出矩形，松手即贴在原位置、原尺寸，置顶显示 |
+| 贴剪贴板图片 | `F3` 先把图贴成**待确认**：四周虚线框 + 图片下方确认条，滚轮调不透明度（10%~100%，一格 5%），**右键**选 100/80/60/40/20%，**鼠标中键或点「确认贴图」**落定 —— 按当前透明度贴到屏幕并复制到剪贴板；`Esc` / 双击 /「取消」这张不贴、剪贴板不动 |
 | 悬停 / 双击 | 鼠标移到贴图上显示边框，双击关闭该贴图；刚贴上去时四周蓝边亮 1 秒后淡出，一眼看到图贴在哪 |
 | 原位识字 | 贴图上右键 → 识别文字；识别结果按原图位置排版，可拖选、单击选行、`Ctrl+A` / `Ctrl+C` |
+| 调整透明度 | 已贴好的图：右键 →「调整透明度（滚轮）」，图片下方确认条重新出现（按钮是「完成」），滚轮调、中键 /「完成」/ `Esc` / 右键 收工；只影响显示，复制、另存、识别、批注都用原像素 |
 | 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字、橡皮、**背景擦**共 11 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 异形 / 透明贴图 | 批注里「背擦」（`B` 键）抹过的地方变透明（alpha=0，边缘 1px 羽化），擦掉背景就是一整张异形贴图；鼠标处有笔头光圈、滚轮调笔头（6~320 px）、`Ctrl+Z` 按笔撤销；**透明处默认点得穿**（点下去落到下面的窗口）；复制同时放位图与 PNG 保 alpha，另存 PNG 保透明（JPG 会白底）；透明 PNG 贴进来直接透出桌面 |
 | 滚动截图 | 贴图上右键 →「滚动截图」，原来是长内容一屏滚不完时：选区框内的滚轮直接交给下面的软件，右边预览实时拼接变长，最后确认贴图 / 保存 PNG / 取消 |
@@ -39,7 +47,7 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 
 - Windows 10 2004（10.0.19041）或更高，x64
 - 无需安装 .NET 运行时（发布版是自包含单文件 exe）
-- 文字识别需要系统已安装中文 OCR 语言包（多数中文版 Windows 自带；精简版系统需在「设置 → 语言 → 中文 → 可选功能」补装）
+- 选 Windows 自带 OCR 时，需要系统已安装中文 OCR 语言包（多数中文版 Windows 自带；精简版系统需在「设置 → 语言 → 中文 → 可选功能」补装）；选 PaddleOCR V5 时模型在外置 `PaddleOCR` 包里，不依赖系统语言包
 
 ## 从源码构建
 
@@ -48,13 +56,23 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 ```powershell
 git clone https://github.com/WJieson123/PinOCR.git
 cd PinOCR
-dotnet publish -c Release -r win-x64 --self-contained true `
+# 主程序（瘦身后的单文件 exe，不含 Paddle）
+dotnet publish PinOCR.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
   -o ..\贴图识字
 ```
 
-产物为 `..\贴图识字\PinOCR.exe`（约 72 MB，自包含单文件）。
+外置 Paddle 组件（框架依赖，复用主程序运行时）：
+
+```powershell
+cd PaddlePlugin
+dotnet publish PaddlePlugin.csproj -c Release -r win-x64 --no-self-contained `
+  -o <临时目录>\PaddleOCR
+# 去掉其中的 Microsoft.Windows.SDK.NET.dll / WinRT.Runtime.dll / *.pdb，再把整个 PaddleOCR 文件夹打成 PaddleOCR.zip
+```
+
+主程序产物为 `..\贴图识字\PinOCR.exe`（自包含单文件，约 72MB，不含 Paddle）；Paddle 外置组件由 `PaddlePlugin/` 工程单独发布，打包成 `PaddleOCR.zip`。
 
 ## 许可
 
@@ -69,7 +87,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 ## 隐私
 
 - 不联网、不收集任何数据、不做统计上报；
-- 截图与识别全部在本机完成（`Windows.Media.Ocr`），图片不会离开你的电脑；
+- 截图与识别全部在本机完成（`Windows.Media.Ocr` 或外置 PaddleOCR V5），图片不会离开你的电脑；
 - 配置只写在本机 `%APPDATA%\PinOCR\settings.ini`。
 
 ## 说明与免责
@@ -79,7 +97,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 
 ## 第三方组件
 
-见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。简言之：仅打包了 MIT 许可的 .NET 运行时，未引入其它第三方库。
+见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。主程序只打包 MIT 许可的 .NET 运行时；Apache-2.0 许可的 PaddleOCR / OpenCvSharp 原生运行时与本地模型放在外置 `PaddleOCR.zip`，不进入主 exe。
 
 ## 联系
 

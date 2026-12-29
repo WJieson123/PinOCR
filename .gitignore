@@ -19,6 +19,10 @@
 publish/
 out/
 
+# 外置 PaddleOCR 运行时目录与打包（随 Releases 分发，不进仓库）
+PaddleOCR/
+PaddleOCR.zip
+
 # 图标编辑器中间工程（体积大，非必要）
 ICO/*.ifx
 

@@ -14,7 +14,7 @@
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <AssemblyTitle>贴图识字</AssemblyTitle>
     <Product>贴图识字</Product>
-    <Version>1.3.0</Version>
+    <Version>1.4.6</Version>
     <Copyright>Copyright (c) 2026 WJieson</Copyright>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -23,6 +23,14 @@
     <!-- 赞赏收款码：编进程序集资源，exe 单文件分发时不依赖外部图片 -->
     <Resource Include="docs\donate\alipay.png" />
   </ItemGroup>
+
+  <!-- PaddleOCR 作为外置可选组件：主程序不打包 Sdcb/OpenCvSharp，运行时从外置 PaddleOCR 目录反射加载插件。
+       插件工程见 PaddlePlugin/PaddlePlugin.csproj，其源码与 NuGet 依赖不进入本程序集。 -->
+  <ItemGroup>
+    <Compile Remove="PaddlePlugin\**" />
+    <None Remove="PaddlePlugin\**" />
+  </ItemGroup>
+
 
 </Project>
 

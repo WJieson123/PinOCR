@@ -169,6 +169,7 @@ namespace PinOCR
             row.Children.Add(right);
 
             body.Children.Add(row);
+            body.Children.Add(BuildPasteCard(settings));
             body.Children.Add(BuildPinnedCard(settings));
             body.Children.Add(BuildAnnoCard());
             body.Children.Add(BuildOcrCard());
@@ -239,7 +240,7 @@ namespace PinOCR
                 new[] { 0.30, 0.20, 0.50 },
                 new[] { "功能", "默认热键", "说明" },
                 new[] { "截图并贴图", settings.Snip.Text, "框选后直接贴到屏幕上" },
-                new[] { "贴剪贴板图片", settings.Paste.Text, "把复制好的图片贴到屏幕上" },
+                new[] { "贴剪贴板图片", settings.Paste.Text, "先把图贴出来，滚轮调透明度，中键落定" },
                 new[] { "识别剪贴板文字", settings.Ocr.Text, "不用贴出图片，直接出识别结果" }));
 
             content.Children.Add(new TextBlock
@@ -289,6 +290,34 @@ namespace PinOCR
             return Card(content);
         }
 
+        private static UIElement BuildPasteCard(Settings settings)
+        {
+            var content = new StackPanel();
+            content.Children.Add(SectionTitle("贴图：先调透明度，再落定", "贴出来的图先停在「待确认」，调好了按中键"));
+
+            content.Children.Add(Table(
+                new[] { 0.30, 0.70 },
+                new[] { "操作", "效果" },
+                new[] { "贴出来（" + settings.Paste.Text + "）", "图片四周虚线框，下方一条确认条（在图片外面），先按 100% 显示" },
+                new[] { "滚轮", "调这张图的不透明度：一格 5%，范围 10%~100%，确认条上「透明 N%」实时跟着变" },
+                new[] { "右键", "快捷百分比 100% / 80% / 60% / 40% / 20%（当前值打勾），下面是确认贴图 / 取消" },
+                new[] { "鼠标中键 /「确认贴图」", "定下来：按当前透明度贴到屏幕上，同时复制到剪贴板" },
+                new[] { "Esc / 双击 /「取消」", "这张不贴，直接收掉，剪贴板不动" },
+                new[] { "已经贴好的图", "右键 →「调整透明度（滚轮）」，回到同样的确认条（按钮是「完成」），调完中键 /「完成」/ Esc / 右键 收工" }));
+
+            content.Children.Add(new TextBlock
+            {
+                Text = "透明度只影响屏幕上这一层显示：复制、另存、识别、批注用的都是原像素，不会把图真的调淡。"
+                       + "截图（" + settings.Snip.Text + "）那条路不变，松手即贴屏，不进这一步。",
+                FontSize = 11,
+                Foreground = MutedBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+
+            return Card(content);
+        }
+
         private static UIElement BuildPinnedCard(Settings settings)
         {
             var content = new StackPanel();
@@ -298,7 +327,7 @@ namespace PinOCR
                 new[] { 0.26, 0.74 },
                 new[] { "操作", "效果" },
                 new[] { "鼠标停上去", "出现 1px 蓝边和右键菜单入口" },
-                new[] { "右键", "菜单：文字识别 / 批注 / 滚动截图 / 自动定时截图 / 自动点击截图 / 复制 / 另存为 / 置顶 / 关于" },
+                new[] { "右键", "菜单：文字识别 / 批注 / 滚动截图 / 自动定时截图 / 自动点击截图 / 复制 / 另存为 / 放大缩小 / 调整透明度（滚轮） / 置顶 / 关于" },
                 new[] { "滚动截图", "滚轮往下滚，右边预览越拼越长；确认贴图 / 保存 / 取消" },
                 new[] { "自动定时截图", "以这张图的区域为准按间隔连拍 N 张，右上角小牌子可随时停" },
                 new[] { "自动点击截图", "触发后鼠标停在要点的位置按一下滚轮选定点击点（可以在区域外）；先拍一张点击前的，再点一下 → 等刷新 → 拍一张，点 N 次共 N+1 张" },

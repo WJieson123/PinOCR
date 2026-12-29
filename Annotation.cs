@@ -294,21 +294,26 @@ namespace PinOCR
                 return;
             }
 
-            var bodyEnd = new Point(to.X - Math.Cos(angle) * head * 0.85, to.Y - Math.Sin(angle) * head * 0.85);
-            var pen = MakePen(brush, thickness, lineStyle);
-            dc.DrawLine(pen, from, bodyEnd);
+            var ux = Math.Cos(angle);
+            var uy = Math.Sin(angle);
 
-            DrawHead(dc, brush, to, angle, head, spread);
+            // 线身收到箭头底座以内（压在三角下面）：既不与箭头留缝，也不穿出尖端
+            var tuck = head * 0.55;
+            var bodyEnd = new Point(to.X - ux * tuck, to.Y - uy * tuck);
+            var pen = MakePen(brush, thickness, lineStyle);
 
             if (arrowStyle == AnnoArrowStyle.Double)
             {
-                var backAngle = angle + Math.PI;
-                var bodyStart = new Point(from.X - Math.Cos(backAngle) * head * 0.85,
-                                          from.Y - Math.Sin(backAngle) * head * 0.85);
-                var startPen = MakePen(brush, thickness, lineStyle);
-                dc.DrawLine(startPen, bodyStart, to);
-                DrawHead(dc, brush, from, backAngle, head, spread);
+                var bodyStart = new Point(from.X + ux * tuck, from.Y + uy * tuck);
+                dc.DrawLine(pen, bodyStart, bodyEnd);
+                DrawHead(dc, brush, from, angle + Math.PI, head, spread);
             }
+            else
+            {
+                dc.DrawLine(pen, from, bodyEnd);
+            }
+
+            DrawHead(dc, brush, to, angle, head, spread);
         }
 
         /// <summary>在 tip 处画一个实心三角箭头，方向 angle。</summary>

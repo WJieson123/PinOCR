@@ -14,7 +14,7 @@
         UseLayoutRounding="True">
 
     <Window.ContextMenu>
-        <ContextMenu x:Name="PinMenu">
+        <ContextMenu x:Name="PinMenu" Opened="PinMenu_Opened">
             <MenuItem x:Name="OcrItem" Header="文字识别（OCR）" Click="OcrItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="AnnoItem" Header="批注（画框 / 箭头 / 文字）" Click="AnnoItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="ScrollItem" Header="滚动截图（滚轮拼接成长图）" Click="ScrollItem_Click" />
@@ -29,6 +29,8 @@
             <MenuItem Header="放大" InputGestureText="滚轮上" Click="ZoomIn_Click" />
             <MenuItem Header="缩小" InputGestureText="滚轮下" Click="ZoomOut_Click" />
             <MenuItem Header="原始大小" Click="ActualSize_Click" />
+            <MenuItem x:Name="OpacityItem" Header="调整透明度（滚轮）" Click="OpacityAdjust_Click"
+                      ToolTipService.ToolTip="回到图片下方的确认条：滚轮改不透明度，中键或「完成」收工。只影响显示，复制/另存仍是原图" />
             <Separator Style="{StaticResource MenuSeparatorStyle}" />
             <MenuItem x:Name="TopmostItem" Header="始终置顶" IsCheckable="True" IsChecked="True" Click="Topmost_Click" />
             <Separator Style="{StaticResource MenuSeparatorStyle}" />
@@ -90,6 +92,11 @@
 
             <Border x:Name="HoverBorder" BorderBrush="#3B9EFF" BorderThickness="1" Opacity="0" IsHitTestVisible="False" />
 
+            <!-- 待确认贴图（调完透明度、按中键或「确认贴图」前）用虚线框住，和普通贴图一眼分得开 -->
+            <Rectangle x:Name="PendingFrame" Visibility="Collapsed" IsHitTestVisible="False"
+                       Stroke="#FF3B9EFF" StrokeThickness="1.2" Margin="0.6"
+                       StrokeDashArray="3 2" />
+
             <!-- 刚贴到屏幕上时四周闪一下高亮框：让人一眼看到图贴在哪，1 秒后淡出 -->
             <Border x:Name="FlashBorder" BorderBrush="#3B9EFF" BorderThickness="2" Opacity="0" IsHitTestVisible="False" />
         </Grid>
@@ -99,6 +106,27 @@
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                 Background="#F2F4F7" BorderBrush="#D2D6DC" BorderThickness="0,1,0,0" Padding="4,3">
             <WrapPanel x:Name="AnnoToolbarPanel" Orientation="Horizontal" />
+        </Border>
+
+        <!-- 第 1 行：待确认贴图的确认条 —— 同样在图片外面，读数 + 两个按钮，滚轮调透明度 -->
+        <Border x:Name="PendingBar" Grid.Row="1" Visibility="Collapsed"
+                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                Background="#F2F4F7" BorderBrush="#D2D6DC" BorderThickness="0,1,0,0" Padding="6,4"
+                MouseLeftButtonDown="PendingBar_MouseLeftButtonDown">
+            <WrapPanel x:Name="PendingPanel" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="PendingOpacityText" Text="透明 100%" VerticalAlignment="Center"
+                           FontFamily="Microsoft YaHei UI" FontSize="12" FontWeight="Bold" Foreground="#1F2328" />
+                <Button x:Name="PendingOkButton" Content="确认贴图" Style="{StaticResource AccentButton}"
+                        Padding="10,3" Margin="8,0,0,0" Click="PendingOk_Click"
+                        ToolTip="贴到屏幕上并复制到剪贴板（等同按一下鼠标中键）" />
+                <Button x:Name="PendingCancelButton" Content="取消" Style="{StaticResource PlainButton}"
+                        Padding="10,3" Margin="6,0,0,0" Click="PendingCancel_Click"
+                        ToolTip="这张不贴了（等同 Esc）" />
+                <TextBlock x:Name="PendingHintText" VerticalAlignment="Center" Margin="8,0,0,0"
+                           Text="滚轮调透明度 · 中键确定 · 右键选百分比"
+                           FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280"
+                           TextWrapping="Wrap" />
+            </WrapPanel>
         </Border>
     </Grid>
 </Window>

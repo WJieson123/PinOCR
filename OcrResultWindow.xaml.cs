@@ -61,6 +61,10 @@ namespace PinOCR
             InfoText.Text = info;
             CopyAllButton.Content = copiedToClipboard ? "再次复制全文" : "复制全部文字";
 
+            // 新手模式关掉后，快捷键提示不再显示（InfoText 是结果反馈，照常保留）
+            if (!Tips.Enabled)
+                HintText.Visibility = Visibility.Collapsed;
+
             if (_boxes.Count == 0)
                 HintText.Text = "这张图里没识别到文字";
 

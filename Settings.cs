@@ -172,6 +172,12 @@ namespace PinOCR
         /// <summary>新手模式：显示“已贴图”“批注中”这类操作提示。关掉后提示不再弹，界面更干净。</summary>
         public bool NewbieTips { get; set; } = true;
 
+        /// <summary>识别引擎：windows=系统自带 OCR；paddle=本地 PaddleOCR V5。</summary>
+        public string OcrEngine { get; set; } = "windows";
+
+        /// <summary>外置 Paddle 组件目录；留空 = exe 同级 `PaddleOCR\`。</summary>
+        public string PaddleFolder { get; set; } = string.Empty;
+
         private static string Dir
         {
             get
@@ -226,6 +232,12 @@ namespace PinOCR
                         case "newbie":
                             settings.NewbieTips = ParseBool(value, settings.NewbieTips);
                             break;
+                        case "ochengine":
+                            settings.OcrEngine = value == "paddle" ? "paddle" : "windows";
+                            break;
+                        case "paddlefolder":
+                            settings.PaddleFolder = value;
+                            break;
                         case "autosnip":
                             // 老版本 ini 里的自动截图热键，1.1.0 起改由贴图右键菜单触发，读到就忽略
                             break;
@@ -270,6 +282,10 @@ namespace PinOCR
                     "autopin=" + (AutoPinAfterSnip ? "1" : "0"),
                     "# newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净",
                     "newbie=" + (NewbieTips ? "1" : "0"),
+                    "# ochengine=windows 用系统自带 OCR（轻量离线）；paddle 用外置 PaddleOCR V5（更准，首次加载模型较慢）",
+                    "ochengine=" + (OcrEngine == "paddle" ? "paddle" : "windows"),
+                    "# paddlefolder=外置 PaddleOCR 文件夹路径；留空 = 程序同级 PaddleOCR\\",
+                    "paddlefolder=" + (PaddleFolder ?? string.Empty),
                     "# 定时自动截图：在贴图上右键「自动截图」触发；这里配保存目录（留空 = exe 所在目录）、间隔秒数、张数",
                     "autoshotdir=" + (AutoShotFolder ?? string.Empty),
                     "autoshotinterval=" + Math.Max(1, AutoShotIntervalSeconds),
@@ -293,6 +309,8 @@ namespace PinOCR
             Ocr = Ocr,
             AutoPinAfterSnip = AutoPinAfterSnip,
             NewbieTips = NewbieTips,
+            OcrEngine = OcrEngine,
+            PaddleFolder = PaddleFolder,
             AutoShotFolder = AutoShotFolder,
             AutoShotIntervalSeconds = AutoShotIntervalSeconds,
             AutoShotCount = AutoShotCount,

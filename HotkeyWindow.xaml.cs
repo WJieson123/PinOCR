@@ -28,6 +28,8 @@ namespace PinOCR
             OcrBox.Text = _current.Ocr.Text;
             AutoPinBox.IsChecked = _current.AutoPinAfterSnip;
             NewbieBox.IsChecked = _current.NewbieTips;
+            SelectTag(EngineBox, _current.OcrEngine);
+            PaddleFolderBox.Text = _current.PaddleFolder ?? string.Empty;
 
             FolderBox.Text = _current.AutoShotFolder ?? string.Empty;
             IntervalBox.Text = Math.Max(1, _current.AutoShotIntervalSeconds).ToString();
@@ -85,6 +87,8 @@ namespace PinOCR
 
             result.AutoPinAfterSnip = AutoPinBox.IsChecked == true;
             result.NewbieTips = NewbieBox.IsChecked == true;
+            result.OcrEngine = SelectedTag(EngineBox);
+            result.PaddleFolder = (PaddleFolderBox.Text ?? string.Empty).Trim();
 
             result.AutoShotFolder = (FolderBox.Text ?? string.Empty).Trim();
             result.AutoShotIntervalSeconds = Math.Max(1, Math.Min(3600, ParseInt(IntervalBox.Text, 1)));
@@ -97,6 +101,22 @@ namespace PinOCR
 
         private static int ParseInt(string text, int fallback)
             => int.TryParse((text ?? string.Empty).Trim(), out var value) ? value : fallback;
+
+        private static void SelectTag(ComboBox box, string tag)
+        {
+            foreach (var item in box.Items)
+            {
+                if (item is ComboBoxItem ci && (string)ci.Tag == tag)
+                {
+                    box.SelectedItem = ci;
+                    return;
+                }
+            }
+            box.SelectedIndex = 0;
+        }
+
+        private static string SelectedTag(ComboBox box)
+            => box.SelectedItem is ComboBoxItem { Tag: string t } ? t : "windows";
 
         private void Save_Click(object sender, RoutedEventArgs e)
         {
@@ -128,6 +148,8 @@ namespace PinOCR
             OcrBox.Text = defaults.Ocr.Text;
             AutoPinBox.IsChecked = defaults.AutoPinAfterSnip;
             NewbieBox.IsChecked = defaults.NewbieTips;
+            SelectTag(EngineBox, defaults.OcrEngine);
+            PaddleFolderBox.Text = string.Empty;
             FolderBox.Text = string.Empty;
             IntervalBox.Text = defaults.AutoShotIntervalSeconds.ToString();
             CountBox.Text = defaults.AutoShotCount.ToString();
@@ -144,6 +166,19 @@ namespace PinOCR
                 dialog.UseDescriptionForTitle = true;
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                     FolderBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private void PaddleFolder_Click(object sender, RoutedEventArgs e)
+        {
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
+            {
+                dialog.Description = "选择外置 PaddleOCR 文件夹（含 PaddlePlugin.dll 的那一层）";
+                dialog.UseDescriptionForTitle = true;
+                if (!string.IsNullOrWhiteSpace(PaddleFolderBox.Text) && Directory.Exists(PaddleFolderBox.Text))
+                    dialog.SelectedPath = PaddleFolderBox.Text;
+                if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+                    PaddleFolderBox.Text = dialog.SelectedPath;
             }
         }
 

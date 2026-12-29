@@ -47,6 +47,8 @@ namespace PinOCR
 
             _settings = Settings.Load();
             Tips.Enabled = _settings.NewbieTips;
+            OcrService.PreferredEngine = _settings.OcrEngine;
+            OcrService.PaddleFolder = _settings.PaddleFolder;
 
             // 用户设的热键优先；如果被别的程序占用，截图热键退回到候选列表，其余给提示
             if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
@@ -166,6 +168,8 @@ namespace PinOCR
             {
                 _settings = next;
                 Tips.Enabled = next.NewbieTips;
+                OcrService.PreferredEngine = next.OcrEngine;
+                OcrService.PaddleFolder = next.PaddleFolder;
                 next.Save();
                 _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text);
                 _tray?.SetFlags(next.AutoPinAfterSnip, next.NewbieTips);
@@ -225,6 +229,56 @@ namespace PinOCR
                             System.Windows.Threading.DispatcherPriority.Background);
                         return;
                     }
+                }
+
+                // 自动化验证用：--paste <图片> 以「待确认贴图」出来（滚轮/右键/中键 手工核对用）
+                if (name == "paste" && i + 1 < args.Length && System.IO.File.Exists(args[i + 1]))
+                {
+                    var pastePath = args[i + 1];
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var image = ScreenCapture.FromFile(pastePath);
+                            PinImage(image, 120, 120, pending: true);
+                            Log.Write("pasteui: shown " + pastePath);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("pasteui failed: " + ex.Message);
+                        }
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
+
+                // 自动化验证用：--pasteconfirm <图片> 把透明度调到 60% 再「中键落定」，核对复制与透明度
+                if (name == "pasteconfirm" && i + 1 < args.Length && System.IO.File.Exists(args[i + 1]))
+                {
+                    var confirmPath = args[i + 1];
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        try
+                        {
+                            var image = ScreenCapture.FromFile(confirmPath);
+                            var win = new PinnedWindow(image, 120, 120, 1.0, true);
+                            win.Show();
+                            win.TestPendingConfirm(0.60);
+                            Log.Write("pasteconfirm: opacity=60% done");
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Write("pasteconfirm failed: " + ex.Message);
+                        }
+
+                        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+                        timer.Tick += (s, e) =>
+                        {
+                            timer.Stop();
+                            Shutdown();
+                        };
+                        timer.Start();
+                    }), System.Windows.Threading.DispatcherPriority.Background);
+                    return;
                 }
 
                 // 自动化验证用：--traymenu x,y 把托盘菜单显示在指定位置，方便截图核对两个开关的勾选状态
@@ -495,7 +549,9 @@ namespace PinOCR
 
             var cursor = Native.GetCursorPosition();
             var offset = 20 + (_pasteCount++ % 6) * 24;
-            PinImage(image, cursor.X + offset, cursor.Y + offset);
+
+            // 贴图先出「待确认」：滚轮调透明度、右键选百分比，中键或「确认贴图」才落定（同时复制到剪贴板）
+            PinImage(image, cursor.X + offset, cursor.Y + offset, pending: true);
         }
 
         private async void OcrClipboard()
@@ -532,9 +588,10 @@ namespace PinOCR
                 Toast.Show("已识别 " + outcome.LineCount + " 行，文字已复制");
         }
 
-        private void PinImage(System.Windows.Media.Imaging.BitmapSource image, double physicalX, double physicalY)
+        private void PinImage(System.Windows.Media.Imaging.BitmapSource image, double physicalX, double physicalY,
+            bool pending = false)
         {
-            var window = new PinnedWindow(image, physicalX, physicalY);
+            var window = new PinnedWindow(image, physicalX, physicalY, 1.0, pending);
             window.Show();
         }
 

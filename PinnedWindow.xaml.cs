@@ -38,11 +38,13 @@ namespace PinOCR
         private readonly List<Border> _bands = new List<Border>();
         private readonly List<int> _picked = new List<int>();
         private Border _rubber;
+        private System.Windows.Media.Animation.DoubleAnimation _textHintFade;
+        private EventHandler _textHintFadeDone;
         private bool _textMode;
         private bool _drag;
         private Point _dragStart;
 
-        public PinnedWindow(BitmapSource source, double physLeft, double physTop, double zoom = 1.0)
+        public PinnedWindow(BitmapSource source, double physLeft, double physTop, double zoom = 1.0, bool pending = false)
         {
             InitializeComponent();
 
@@ -52,13 +54,35 @@ namespace PinOCR
             _physTop = physTop;
 
             PinImage.Source = _source;
+
+            // 待确认贴图：虚线框 + 图片外面的确认条（滚轮调透明度、中键落定）
+            if (pending)
+            {
+                EnterPending();
+
+                // 第一次 Show 之前就把 DIP 尺寸算对（图片 + 确认条那一行）。
+                // 等窗口出来再改高度的话，分层窗口只重画脏区，旧的确认条像素会残留在图片上。
+                var scale = Native.GetScaleForPoint(_physLeft + 1, _physTop + 1);
+                if (scale <= 0)
+                    scale = 1.0;
+
+                var dipWidth = Math.Max(1.0, _source.PixelWidth * _zoom) / scale;
+                var dipHeight = Math.Max(1.0, _source.PixelHeight * _zoom) / scale;
+
+                Width = dipWidth;
+                Height = dipHeight + MeasurePendingHeight(dipWidth);
+            }
+
             Loaded += OnLoaded;
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             ApplyLayout();
-            PlayPinFlash();
+
+            // 待确认态有虚线框和确认条，够醒目了，不再叠一次高亮闪烁；落定时才闪
+            if (!_pending)
+                PlayPinFlash();
         }
 
         /// <summary>贴上来先亮一圈蓝边（2px），停 1 秒后淡出，之后不再出现。</summary>
@@ -124,17 +148,19 @@ namespace PinOCR
             var imageDipWidth = pixelWidth / scale;
             var imageDipHeight = pixelHeight / scale;
 
-            // 批注工具条在图片外面：窗口为它加高，图片区域尺寸保持不变
+            // 批注工具条 / 待确认的确认条都在图片外面：窗口为它们加高，图片区域尺寸保持不变
             var toolbarHeight = _annoMode ? MeasureToolbarHeight(imageDipWidth) : 0;
+            var pendingHeight = OpacityMode ? MeasurePendingHeight(imageDipWidth) : 0;
+            var extraDipHeight = toolbarHeight + pendingHeight;
 
             Width = imageDipWidth;
-            Height = imageDipHeight + toolbarHeight;
+            Height = imageDipHeight + extraDipHeight;
 
             var hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd == IntPtr.Zero)
                 return;
 
-            var physicalHeight = (int)Math.Max(1, Math.Round(pixelHeight + toolbarHeight * scale));
+            var physicalHeight = (int)Math.Max(1, Math.Round(pixelHeight + extraDipHeight * scale));
 
             Native.SetWindowPos(hwnd, IntPtr.Zero,
                 (int)Math.Round(_physLeft), (int)Math.Round(_physTop),
@@ -187,6 +213,14 @@ namespace PinOCR
         {
             base.OnMouseWheel(e);
 
+            // 待确认 / 调整中：滚轮只调这张图的不透明度（图片外面有读数），缩放等落定后再用
+            if (OpacityMode)
+            {
+                AdjustOpacity(e.Delta > 0 ? 1 : -1);
+                e.Handled = true;
+                return;
+            }
+
             // 批注态：滚轮只作用于"当前真正在编辑/刚画的那一笔"，空白处滚动不做任何响应；
             // 放大缩小仍用 Ctrl+滚轮。
             if (_annoMode && (Keyboard.Modifiers & ModifierKeys.Control) == 0)
@@ -202,6 +236,19 @@ namespace PinOCR
 
         private DateTime _lastDownUtc = DateTime.MinValue;
         private Point _lastDownPoint;
+
+        protected override void OnMouseDown(MouseButtonEventArgs e)
+        {
+            base.OnMouseDown(e);
+
+            // 待确认：按一下鼠标中键就算落定（贴到屏幕 + 复制到剪贴板）；调整中：中键 = 完成。
+            // 只认落在这张图/确认条上的中键，鼠标在别处按中键不受影响。
+            if (OpacityMode && e.ChangedButton == MouseButton.Middle)
+            {
+                e.Handled = true;
+                AcceptOpacity();
+            }
+        }
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
@@ -258,6 +305,22 @@ namespace PinOCR
         /// <summary>识别/批注模式下右键 = 退出该模式；普通模式交回给右键菜单。</summary>
         protected override void OnPreviewMouseRightButtonUp(MouseButtonEventArgs e)
         {
+            // 待确认态：右键只出透明度百分比 + 确认/取消，不弹识别批注那套
+            if (_pending)
+            {
+                ShowPendingMenu();
+                e.Handled = true;
+                return;
+            }
+
+            // 调整透明度时：右键 = 收工（和批注/识字态右键退出的习惯一致）
+            if (_adjusting)
+            {
+                ExitAdjust();
+                e.Handled = true;
+                return;
+            }
+
             if (_textMode)
             {
                 ExitTextMode();
@@ -294,6 +357,8 @@ namespace PinOCR
                     ExitAnnoMode();
                 else if (_textMode)
                     ExitTextMode();
+                else if (_adjusting)
+                    ExitAdjust();
                 else
                     Close();
 
@@ -408,15 +473,12 @@ namespace PinOCR
 
             _textMode = true;
             TextLayer.Visibility = Visibility.Visible;
-            TextHint.Visibility = Visibility.Visible;
-            TextHint.BeginAnimation(UIElement.OpacityProperty, null);
-            TextHint.Opacity = 1;
             HoverBorder.Opacity = 0;
             Cursor = Cursors.Cross;
 
             RebuildTextBands();
 
-            TextHintText.Text = "识别 " + outcome.LineCount + " 行（" + outcome.ElapsedMs + " ms）· 拖动框选要复制的文字，单击选一整行 · Ctrl+A 全选 · Esc/右键 退出";
+            ShowTextHint("识别 " + outcome.LineCount + " 行（" + outcome.ElapsedMs + " ms）· 拖动框选要复制的文字，单击选一整行 · Ctrl+A 全选 · Esc/右键 退出");
 
             try
             {
@@ -538,7 +600,7 @@ namespace PinOCR
 
             if (_picked.Count == 0)
             {
-                TextHintText.Text = "这里没有文字，拖到文字上再松手；单击可选一整行 · Esc/右键 退出";
+                ShowTextHint("这里没有文字，拖到文字上再松手；单击可选一整行 · Esc/右键 退出");
                 return;
             }
 
@@ -638,9 +700,46 @@ namespace PinOCR
             var text = builder.ToString();
             var copied = ClipboardHelper.SetText(text);
 
-            TextHintText.Text = copied
+            ShowTextHint(copied
                 ? "已选中 " + _picked.Count + " 行（" + text.Length + " 字），已复制到剪贴板 · Ctrl+A 全选 · Esc/右键 退出"
-                : "已选中 " + _picked.Count + " 行，但剪贴板被占用，请再点一次或按 Ctrl+C · Esc/右键 退出";
+                : "已选中 " + _picked.Count + " 行，但剪贴板被占用，请再点一次或按 Ctrl+C · Esc/右键 退出");
+        }
+
+        /// <summary>
+        /// 识别态提示条：新手模式关掉就不弹；显示 2 秒后自动淡出，避免压住图片里的文字。
+        /// 与批注态的 <c>ShowAnnoHint</c> 共用同一个 TextHint。
+        /// </summary>
+        private void ShowTextHint(string text)
+        {
+            if (!Tips.Enabled)
+            {
+                TextHint.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            TextHintText.Text = text;
+            TextHint.BeginAnimation(UIElement.OpacityProperty, null);
+            TextHint.Opacity = 1;
+            TextHint.Visibility = Visibility.Visible;
+
+            // 解绑上一次淡出回调，避免重复弹提示时旧回调提前隐藏新提示。
+            if (_textHintFade != null && _textHintFadeDone != null)
+                _textHintFade.Completed -= _textHintFadeDone;
+
+            _textHintFade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(400))
+            {
+                BeginTime = TimeSpan.FromSeconds(2),
+                FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop
+            };
+            _textHintFadeDone = (s, e) =>
+            {
+                if (!_textMode)
+                    return;
+                TextHint.Visibility = Visibility.Collapsed;
+                TextHint.Opacity = 1;
+            };
+            _textHintFade.Completed += _textHintFadeDone;
+            TextHint.BeginAnimation(UIElement.OpacityProperty, _textHintFade);
         }
 
         private static Rect Normalize(Point a, Point b)

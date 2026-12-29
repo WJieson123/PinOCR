@@ -51,6 +51,12 @@ namespace PinOCR
         private static string _engineTag;
         private static string _engineError;
 
+        /// <summary>当前选用的识别引擎：windows（系统自带）或 paddle（本地 PaddleOCR V5）。</summary>
+        public static string PreferredEngine { get; set; } = "windows";
+
+        /// <summary>外置 Paddle 组件目录；留空 = exe 同级 `PaddleOCR\`。</summary>
+        public static string PaddleFolder { get; set; } = "";
+
         // 中文字符之间被 OCR 插入的空格，去掉更容易复制使用
         private static readonly Regex CjkSpace = new Regex(
             @"(?<=[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])[ \t\u00A0]+(?=[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])",
@@ -168,6 +174,38 @@ namespace PinOCR
 
         public static async Task<OcrOutcome> RecognizeAsync(BitmapSource source)
         {
+            if (PreferredEngine == "paddle")
+            {
+                // BitmapSource 归 UI 线程持有：PNG 编码在当前（UI）线程完成，后台线程只拿字节流送 Paddle，
+                // 避免跨线程访问 BitmapFrameDecode 抛 “另一个线程拥有该对象”。
+                byte[] png;
+                try
+                {
+                    png = EncodePng(source);
+                }
+                catch (Exception ex)
+                {
+                    Log.Write("paddle encode fallback to windows: " + ex.Message);
+                    return await WindowsRecognizeAsync(source);
+                }
+
+                var paddle = await System.Threading.Tasks.Task.Run(() => PaddleOcrBackend.Recognize(source, png));
+                if (string.IsNullOrEmpty(paddle.Failure))
+                    return paddle;
+
+                // Paddle 初始化或识别失败时自动回退到 Windows 自带引擎，保证功能仍可用
+                Log.Write("paddle ocr fallback to windows: " + paddle.Failure);
+                var win = await WindowsRecognizeAsync(source);
+                if (!string.IsNullOrEmpty(win.Failure))
+                    win.Failure = "PaddleOCR：" + paddle.Failure + "；Windows OCR：" + win.Failure;
+                return win;
+            }
+
+            return await WindowsRecognizeAsync(source);
+        }
+
+        private static async Task<OcrOutcome> WindowsRecognizeAsync(BitmapSource source)
+        {
             EnsureEngine();
 
             var outcome = new OcrOutcome { EngineTag = _engineTag ?? "无", Image = source, Lines = new List<OcrLineBox>() };
@@ -182,7 +220,7 @@ namespace PinOCR
 
             try
             {
-                var prepared = Preprocess(source, out var scale);
+                var prepared = Preprocess(source, out var scale, out var pad);
                 outcome.Scale = scale;
 
                 var png = EncodePng(prepared);
@@ -236,8 +274,8 @@ namespace PinOCR
                                 outcome.Lines.Add(new OcrLineBox
                                 {
                                     Text = Tidy(text),
-                                    X = minX / scale,
-                                    Y = minY / scale,
+                                    X = Math.Max(0, minX / scale - pad),
+                                    Y = Math.Max(0, minY / scale - pad),
                                     W = (maxX - minX) / scale,
                                     H = (maxY - minY) / scale
                                 });
@@ -304,7 +342,7 @@ namespace PinOCR
         /// 实测同一张图 2 倍灰度放大后，数字和小数点的错误明显减少。
         /// 超大图压到引擎上限以内。
         /// </summary>
-        private static BitmapSource Preprocess(BitmapSource source, out double scale)
+        private static BitmapSource Preprocess(BitmapSource source, out double scale, out double pad)
         {
             var max = OcrEngine.MaxImageDimension;
 
@@ -321,14 +359,21 @@ namespace PinOCR
             if (source.PixelWidth * scale > max)
                 scale = (double)max / source.PixelWidth;
 
-            var targetWidth = Math.Max(1, (int)Math.Round(source.PixelWidth * scale));
-            var targetHeight = Math.Max(1, (int)Math.Round(source.PixelHeight * scale));
+            // 四周补一圈白边：文字贴边时引擎的版面行会断掉，补留白后整行才能被完整读出来（按原图像素计）。
+            pad = 16;
+            var paddedWidth = source.PixelWidth + pad * 2;
+            var paddedHeight = source.PixelHeight + pad * 2;
+
+            var targetWidth = Math.Max(1, (int)Math.Round(paddedWidth * scale));
+            var targetHeight = Math.Max(1, (int)Math.Round(paddedHeight * scale));
 
             var visual = new DrawingVisual();
             using (var context = visual.RenderOpen())
             {
+                context.DrawRectangle(Brushes.White, null, new Rect(0, 0, targetWidth, targetHeight));
                 RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
-                context.DrawImage(source, new Rect(0, 0, targetWidth, targetHeight));
+                context.DrawImage(source,
+                    new Rect(pad * scale, pad * scale, source.PixelWidth * scale, source.PixelHeight * scale));
             }
 
             var rasterized = new RenderTargetBitmap(targetWidth, targetHeight, 96, 96, PixelFormats.Pbgra32);
@@ -338,7 +383,44 @@ namespace PinOCR
             // 转灰度：截图里的 ClearType 彩边和白底彩色会被抹平，识别更稳
             var gray = new FormatConvertedBitmap(rasterized, PixelFormats.Gray8, null, 0);
             gray.Freeze();
-            return gray;
+
+            // 浅色背景再二值化：去掉灰阶抗锯齿，细笔画（如「本」）不至于被连成别的字；
+            // 深色背景图保持灰度，避免反相后文字消失。
+            return IsLightBackground(gray) ? Binarize(gray) : gray;
+        }
+
+        /// <summary>整图灰度均值偏亮（≥128）视为浅色背景。</summary>
+        private static bool IsLightBackground(BitmapSource gray)
+        {
+            var w = gray.PixelWidth;
+            var h = gray.PixelHeight;
+            var stride = w;
+            var pixels = new byte[h * stride];
+            gray.CopyPixels(pixels, stride, 0);
+
+            long sum = 0;
+            foreach (var b in pixels)
+                sum += b;
+
+            return sum / (double)pixels.Length >= 128.0;
+        }
+
+        /// <summary>固定阈值二值化：暗于 150 的笔画压成纯黑，其余纯白。</summary>
+        private static BitmapSource Binarize(BitmapSource gray)
+        {
+            var w = gray.PixelWidth;
+            var h = gray.PixelHeight;
+            var stride = w;
+            var pixels = new byte[h * stride];
+            gray.CopyPixels(pixels, stride, 0);
+
+            const byte threshold = 150;
+            for (var i = 0; i < pixels.Length; i++)
+                pixels[i] = pixels[i] < threshold ? (byte)0 : (byte)255;
+
+            var result = BitmapSource.Create(w, h, 96, 96, PixelFormats.Gray8, null, pixels, stride);
+            result.Freeze();
+            return result;
         }
 
         private static byte[] EncodePng(BitmapSource source)

@@ -170,6 +170,44 @@ namespace PinOCR
                 Margin = new Thickness(2, 12, 0, 0)
             });
 
+            // 单机版不内置更新检查：点这里在浏览器打开最新 Release 页，直接下载 exe；旁挂源码仓库
+            var linkRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 10, 0, 0) };
+            linkRow.Children.Add(new TextBlock
+            {
+                Text = "开源与最新版本：",
+                FontSize = 12.5,
+                Foreground = TextBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+
+            var releaseLink = new TextBlock
+            {
+                Text = "GitHub Releases · 最新版下载",
+                FontSize = 12.5,
+                Foreground = AccentBrush,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "在默认浏览器打开最新版本发布页，直接下载 exe",
+                TextDecorations = TextDecorations.Underline,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            releaseLink.MouseLeftButtonUp += (s, e) => OpenUrl(AboutInfo.LatestReleaseUrl);
+            linkRow.Children.Add(releaseLink);
+
+            var repoLink = new TextBlock
+            {
+                Text = "　·　源码仓库",
+                FontSize = 12.5,
+                Foreground = AccentBrush,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                ToolTip = "在默认浏览器打开开源源码仓库",
+                TextDecorations = TextDecorations.Underline,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            repoLink.MouseLeftButtonUp += (s, e) => OpenUrl(AboutInfo.RepoUrl);
+            linkRow.Children.Add(repoLink);
+
+            panel.Children.Add(linkRow);
+
             var host = new Border
             {
                 Background = Brushes.White,
@@ -344,6 +382,23 @@ namespace PinOCR
         {
             var donate = new DonateWindow { Owner = this };
             donate.ShowDialog();
+        }
+
+        /// <summary>在默认浏览器打开链接；单机版不内置联网，链接只在用户点击时才发起。</summary>
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = url,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                Toast.Show("打开链接失败：" + ex.Message);
+            }
         }
 
         private static void CopyText(string text, string doneMessage)

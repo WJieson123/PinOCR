@@ -18,6 +18,9 @@ namespace PinOCR
         private bool _dragging;
         private Point _start;
 
+        private const double LoupeSize = 110;
+        private const int LoupePatchPx = 21;
+
         public event Action<Int32Rect> Completed;
 
         public SnipOverlay(BitmapSource shot, Rectangle monitor, double scale, bool autoPin = true)
@@ -60,6 +63,10 @@ namespace PinOCR
             Native.SetForeground(hwnd);
             Keyboard.Focus(this);
 
+            // 打开就把放大镜放到当前光标处，不用先挪一下鼠标
+            var cur = Native.GetCursorPosition();
+            UpdateLoupe(new Point((cur.X - _monitor.X) / _scale, (cur.Y - _monitor.Y) / _scale));
+
             Dispatcher.BeginInvoke(new Action(DimAll), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
@@ -78,6 +85,44 @@ namespace PinOCR
             SizeBadge.Visibility = Visibility.Collapsed;
         }
 
+        /// <summary>跟随光标刷新放大镜：取光标周围 21×21 物理像素放大显示，十字线对准中心。</summary>
+        private void UpdateLoupe(Point p)
+        {
+            if (_shot == null || _shot.PixelWidth <= 0 || _shot.PixelHeight <= 0)
+            {
+                Loupe.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var side = LoupePatchPx;
+            if (side > _shot.PixelWidth || side > _shot.PixelHeight)
+            {
+                Loupe.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            var x = (int)Math.Round(p.X * _scale - side / 2.0);
+            var y = (int)Math.Round(p.Y * _scale - side / 2.0);
+            x = Math.Max(0, Math.Min(x, _shot.PixelWidth - side));
+            y = Math.Max(0, Math.Min(y, _shot.PixelHeight - side));
+
+            LoupeImage.Source = ScreenCapture.Crop(_shot, new Int32Rect(x, y, side, side));
+
+            var totalW = RootGrid.ActualWidth;
+            var totalH = RootGrid.ActualHeight;
+
+            // 默认放在光标右上方；靠近右/下边缘时翻到左/上方，避免放大镜被裁出屏幕
+            double left = p.X + 18;
+            double top = p.Y - LoupeSize - 18;
+            if (left + LoupeSize > totalW - 4) left = p.X - LoupeSize - 18;
+            if (top < 4) top = p.Y + 18;
+            left = Math.Max(4, Math.Min(left, totalW - LoupeSize - 4));
+            top = Math.Max(4, Math.Min(top, totalH - LoupeSize - 4));
+
+            Loupe.Margin = new Thickness(left, top, 0, 0);
+            Loupe.Visibility = Visibility.Visible;
+        }
+
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonDown(e);
@@ -87,19 +132,25 @@ namespace PinOCR
             Log.Write("overlay mouse down at " + _start);
             CaptureMouse();
             UpdateSelection(_start, _start);
+            UpdateLoupe(_start);
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
 
+            var p = e.GetPosition(RootGrid);
+            UpdateLoupe(p);
+
             if (_dragging)
-                UpdateSelection(_start, e.GetPosition(RootGrid));
+                UpdateSelection(_start, p);
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
+
+            Loupe.Visibility = Visibility.Collapsed;
 
             if (!_dragging)
                 return;
@@ -129,6 +180,7 @@ namespace PinOCR
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseRightButtonUp(e);
+            Loupe.Visibility = Visibility.Collapsed;
             Close();
         }
 
