@@ -15,7 +15,8 @@
 
     <Window.ContextMenu>
         <ContextMenu x:Name="PinMenu" Opened="PinMenu_Opened">
-            <MenuItem x:Name="OcrItem" Header="文字识别（OCR）" Click="OcrItem_Click" FontWeight="SemiBold" />
+            <MenuItem x:Name="OcrWinItem" Header="文字识别（Windows 内核，快）" Click="OcrWinItem_Click" FontWeight="SemiBold" />
+            <MenuItem x:Name="OcrPaddleItem" Header="文字识别（Paddle 内核，准）" Click="OcrPaddleItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="AnnoItem" Header="批注（画框 / 箭头 / 文字）" Click="AnnoItem_Click" FontWeight="SemiBold" />
             <MenuItem x:Name="ScrollItem" Header="滚动截图（滚轮拼接成长图）" Click="ScrollItem_Click" />
             <MenuItem x:Name="AutoShotItem" Header="自动定时截图（这块区域定时连拍）" Click="AutoShotItem_Click"

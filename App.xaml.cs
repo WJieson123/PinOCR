@@ -49,6 +49,7 @@ namespace PinOCR
             Tips.Enabled = _settings.NewbieTips;
             OcrService.PreferredEngine = _settings.OcrEngine;
             OcrService.PaddleFolder = _settings.PaddleFolder;
+            AutoStartManager.Sync(_settings.AutoStart);
 
             // 用户设的热键优先；如果被别的程序占用，截图热键退回到候选列表，其余给提示
             if (!RegisterAll(_settings, true, out var error) && !string.IsNullOrEmpty(error))
@@ -64,6 +65,8 @@ namespace PinOCR
 
             _tray = new TrayIconHost(StartSnip, PasteFromClipboard, OcrClipboard, ShowHotkeySettings, ShowHelp, ShowAbout, ExitApp, _settings,
                 ToggleAutoPin, ToggleNewbieTips);
+
+            PinnedWindow.OpenSettings = ShowHotkeySettings;
 
             // 命令行：--pin <图片路径> / --ocr <图片路径>，便于自动化验证
             HandleCommandLine(e.Args);
@@ -171,6 +174,7 @@ namespace PinOCR
                 OcrService.PreferredEngine = next.OcrEngine;
                 OcrService.PaddleFolder = next.PaddleFolder;
                 next.Save();
+                AutoStartManager.Sync(next.AutoStart);
                 _tray?.SetShortcuts(_snipShortcut, next.Paste.Text, next.Ocr.Text);
                 _tray?.SetFlags(next.AutoPinAfterSnip, next.NewbieTips);
                 _hotkeyNotes.Clear();
@@ -569,6 +573,12 @@ namespace PinOCR
         private async System.Threading.Tasks.Task RunOcrOnImage(System.Windows.Media.Imaging.BitmapSource image)
         {
             var outcome = await OcrService.RecognizeAsync(image);
+
+            if (outcome.PaddleMissingPlugin)
+            {
+                var dlg = new PaddleMissingWindow(ShowHotkeySettings);
+                dlg.ShowDialog();
+            }
 
             if (!string.IsNullOrEmpty(outcome.Failure))
             {

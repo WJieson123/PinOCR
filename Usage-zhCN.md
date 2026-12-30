@@ -50,6 +50,8 @@ ocr=F4
 autopin=1
 # newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净
 newbie=1
+# autostart=1 开机后自动启动；0 不随开机启动（写当前用户注册表 Run 键）
+autostart=1
 # ochengine=windows 系统自带 OCR；paddle 外置 PaddleOCR V5
 ochengine=windows
 # paddlefolder=外置 PaddleOCR 文件夹路径；留空 = 程序同级 PaddleOCR\
@@ -305,13 +307,13 @@ autoclicksettle=700     # 点击模式：点完等多少毫秒再拍，留给页
 
 ## 5. 识别结果直接落在贴图原位（不新开窗口）
 
-点「文字识别（OCR）」后**不会再弹出任何窗口**，识别结果就盖在这张贴图上：
+贴图右键提供两个按次选用的入口：**文字识别（Windows 内核，快）** 用系统自带 OCR、响应快；**文字识别（Paddle 内核，准）** 用外置 PaddleOCR、细笔画更准。选定后**不会再弹出任何窗口**，识别结果就盖在这张贴图上：
 
 1. 每行文字的位置上盖一层几乎透明的浅蓝色框，图会轻微提亮以突出文字；
-2. **拖动框选**：框到的行整行入选，变深蓝高亮，松开鼠标立刻复制到剪贴板；
-3. **单击**任意一行 = 只选这一行（点在文字旁边 14px 内也能吸附到最近一行）；
-4. `Ctrl+A` 全选、`Ctrl+C` 复制当前选中；
-5. 贴图底部提示：`识别 N 行（xx ms）· 拖动框选要复制的文字，单击选一整行，Ctrl+A 全选，Esc/右键 退出`；
+2. **单击**文字 = 选中光标下的一个字（点在文字旁边一点也会吸附到最近一行最近的字）；
+3. **按住拖动**：从起点字拖到终点字，行内连续选字，也可以跨行连续选，经过的字逐个铺深蓝高亮，松开鼠标立刻复制到剪贴板；
+4. `Ctrl+A` 全选全部文字、`Ctrl+C` 复制当前选中；
+5. 贴图底部提示：`识别 N 行（xx ms）· 单击选一个字，拖动连续选字、可跨行，Ctrl+A 全选，Esc/右键 退出`；
 6. **右键 / `Esc` = 退出识别态**（回到普通贴图，再点菜单第一项就是再识别一次）；
 7. 识别态下滚轮照样缩放，蓝框跟着图片一起缩放，位置始终对齐。
 
@@ -323,8 +325,8 @@ autoclicksettle=700     # 点击模式：点完等多少毫秒再拍，留给页
 
 ## 6. 识别原理与精度
 
-- 识别引擎可在「快捷键与设置 → 文字识别」里切换：**Windows 自带 OCR**（`Windows.Media.Ocr`，`zh-Hans-CN`，轻量离线）或 **PaddleOCR V5**（外置本地组件，对细笔画、低对比文字更准，首次识别要加载模型）。Paddle 组件未放置、加载或识别失败时，自动回退 Windows OCR。两种引擎都**不联网、不上传图片**。
-- **Paddle 外置目录**：主程序不打包 Paddle 的运行时和模型。把解压出来的 `PaddleOCR` 文件夹放到 `PinOCR.exe` 同级目录即被识别；也可以在「Paddle 组件目录」里浏览指定其它位置。目录里需含 `PaddlePlugin.dll` 及随包的 Sdcb/OpenCvSharp/原生/模型 DLL。
+- 贴图右键按次选内核：**Windows 自带 OCR**（`Windows.Media.Ocr`，`zh-Hans-CN`，轻量离线）或 **PaddleOCR V5**（外置本地组件，对细笔画、低对比文字更准，首次识别要加载模型）。「快捷键与设置 → 文字识别」里的默认引擎只决定按 `F4` 识别剪贴板图片时用哪个。Paddle 组件未放置、加载或识别失败时，自动回退 Windows OCR。两种引擎都**不联网、不上传图片**。
+- **Paddle 外置组件（zip 自动解压）**：主程序不打包 Paddle 的运行时和模型。`PaddleOCR.zip` 挂在固定发布页（独立于版本 Release，地址不变、后续不重复上传），从设置窗口「下载 Paddle 插件」或关于/弹窗里的链接取到后，放到 `PinOCR.exe` 同级目录即可；首次选 Paddle 时会自动解压到同级 `PaddleOCR` 文件夹，再被反射加载。也可以在「Paddle 组件目录」里浏览指定已解压的其它位置。目录里需含 `PaddlePlugin.dll` 及随包的 Sdcb/OpenCvSharp/原生/模型 DLL。选了 Paddle 但没装插件时，弹窗提示缺插件并给出「打开设置 / 下载插件」两个出路，单击即关闭，识别自动回退 Windows OCR。
 - 预处理：四周先补 16px 白边（文字贴边时引擎容易把整行读断），再按图片宽度自动放大（≤1200px 用 2.0×，≤2400px 用 1.6×，≤4000px 用 1.25×），转 8 位灰度抹掉 ClearType 彩边；浅色背景再做固定阈值二值化（笔画压纯黑、其余纯白），深色背景保持灰度不反相。
 - 后处理：全角→半角、`8 . 6`→`8.6`、`± 5 %`→`±5%`、`1， xxx`→`1. xxx`、`M2 × 6`→`M2×6`、`> = 45N`→`>= 45N`、`•`→`·` 等规则。
 - **位置**：每行外框 = 该行所有 `OcrWord.BoundingRect` 的并集（放大后坐标 ÷ 缩放比，再扣掉白边偏移 = 原图坐标），贴图里再换算成窗口 DIP，所以框和文字对齐，与 DPI、窗口缩放无关。
@@ -405,7 +407,7 @@ dotnet publish -c Release -r win-x64 --self-contained true `
 - `AboutInfo.cs`：关于窗口的静态信息（版本号、作者、邮箱、简介、许可协议全文、修订记录数组）
 - `AboutWindow.cs`：关于窗口（纯代码构建，两个页签 + 复制按钮；作者名和「赞赏」标签可点）
 - `DonateWindow.cs`：赞赏码弹窗（支付宝收款码从 `docs\donate\alipay.png` 作为程序集资源读，单文件版不依赖外部图片）
-- `ColorPickerWindow.cs`：批注的自定义颜色面板（十六进制 + RGB/不透明度滑杆 + 12 常用色）
+- `ColorPickerWindow.cs`：批注的自定义颜色面板（十六进制 + RGB/不透明度滑杆 + 12 常用色 + 屏幕取色吸管：按下拖动、松开取该处像素，Esc/右键取消）
 - `AppIcon.cs`：应用图标加载（从 exe 内嵌图标取，给窗口用）；图标源文件 `assets\app.ico`，通过 csproj 的 `ApplicationIcon` 写进 exe，托盘图标同源（`TrayIconHost.CreateIcon()` 取不到时才退回手绘「字」徽标）
 
 ## 10. 放到 GitHub 上（低风险做法）
@@ -446,7 +448,7 @@ git remote add origin <你的仓库地址>
 git push -u origin main
 ```
 
-然后在仓库 → Releases → Draft a new release，Tag 填当前版本号，附件上传：`PinOCR.exe`（主程序，必带）、`PaddleOCR.zip`（可选外置组件）、`使用说明.md`。
+然后在仓库 → Releases → Draft a new release，Tag 填当前版本号，附件上传：`PinOCR.exe`（精简外置版主程序）、`PinOCR-内嵌版.exe`（Paddle 已内嵌）、`使用说明.md`。`PaddleOCR.zip` 单独挂在固定的 `paddle-plugin` 发布上，版本 Release 里不再重复带这个大包。
 
 
 

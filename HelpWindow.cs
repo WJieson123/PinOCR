@@ -102,6 +102,14 @@ namespace PinOCR
             });
             titles.Children.Add(new TextBlock
             {
+                Text = AboutInfo.Tagline,
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = AccentBrush,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+            titles.Children.Add(new TextBlock
+            {
                 Text = "版本 " + AboutInfo.Version + "　·　框选截图 → 贴到屏幕 → 圈画批注 / 框选识字（离线 OCR）",
                 FontSize = 12,
                 Foreground = MutedBrush,
@@ -407,16 +415,17 @@ namespace PinOCR
             content.Children.Add(SectionTitle("文字识别（OCR）", "本地离线识别，不联网、不上传图片"));
 
             content.Children.Add(Table(
-                new[] { 0.30, 0.70 },
+                new[] { 0.34, 0.66 },
                 new[] { "操作", "效果" },
-                new[] { "右键 → 文字识别", "识别结果直接标在原图位置上，不再另开窗口" },
-                new[] { "拖动框选", "只复制框到的文字；单击选一整行" },
-                new[] { "Shift / 单击多行", "多选几行后一次性复制" },
+                new[] { "右键 → Windows 内核（快）", "用系统自带 OCR，轻量离线、响应快；识别结果直接标在原图位置" },
+                new[] { "右键 → Paddle 内核（准）", "用外置 PaddleOCR V5，细笔画/低对比更准；首次加载模型较慢" },
+                new[] { "单击 / 拖动", "单击选一个字；按住拖动在行内连续选字，也可跨行连续选，松开即复制" },
+                new[] { "Ctrl+A / Ctrl+C", "全选全部文字 / 复制当前选中的文字" },
                 new[] { "Esc / 右键", "退出识别模式，回到普通贴图" }));
 
             content.Children.Add(new TextBlock
             {
-                Text = "识别用的是 Windows 自带的 OCR 引擎，装好系统语言包即可，断网也能用。",
+                Text = "两个内核按次选用：Windows 自带 OCR 装好系统语言包即可、断网可用；Paddle 是随包外置组件，缺组件时自动回退 Windows OCR。",
                 FontSize = 11,
                 Foreground = MutedBrush,
                 TextWrapping = TextWrapping.Wrap,

@@ -28,6 +28,7 @@ namespace PinOCR
             OcrBox.Text = _current.Ocr.Text;
             AutoPinBox.IsChecked = _current.AutoPinAfterSnip;
             NewbieBox.IsChecked = _current.NewbieTips;
+            AutoStartBox.IsChecked = _current.AutoStart;
             SelectTag(EngineBox, _current.OcrEngine);
             PaddleFolderBox.Text = _current.PaddleFolder ?? string.Empty;
 
@@ -87,6 +88,7 @@ namespace PinOCR
 
             result.AutoPinAfterSnip = AutoPinBox.IsChecked == true;
             result.NewbieTips = NewbieBox.IsChecked == true;
+            result.AutoStart = AutoStartBox.IsChecked == true;
             result.OcrEngine = SelectedTag(EngineBox);
             result.PaddleFolder = (PaddleFolderBox.Text ?? string.Empty).Trim();
 
@@ -148,6 +150,7 @@ namespace PinOCR
             OcrBox.Text = defaults.Ocr.Text;
             AutoPinBox.IsChecked = defaults.AutoPinAfterSnip;
             NewbieBox.IsChecked = defaults.NewbieTips;
+            AutoStartBox.IsChecked = defaults.AutoStart;
             SelectTag(EngineBox, defaults.OcrEngine);
             PaddleFolderBox.Text = string.Empty;
             FolderBox.Text = string.Empty;
@@ -166,6 +169,22 @@ namespace PinOCR
                 dialog.UseDescriptionForTitle = true;
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                     FolderBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        private void PaddleDownload_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = AboutInfo.PaddlePluginUrl,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                StatusText.Text = "打开下载地址失败：" + ex.Message;
             }
         }
 

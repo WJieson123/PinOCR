@@ -39,6 +39,9 @@ namespace PinOCR
 
         /// <summary>逐行的位置信息，顺序即阅读顺序。</summary>
         public List<OcrLineBox> Lines { get; set; }
+
+        /// <summary>本次选了 Paddle 但外置插件缺失（未安装/未找到），需要引导用户去设置或下载。</summary>
+        public bool PaddleMissingPlugin { get; set; }
     }
 
     /// <summary>
@@ -172,9 +175,14 @@ namespace PinOCR
             }
         }
 
-        public static async Task<OcrOutcome> RecognizeAsync(BitmapSource source)
+        /// <summary>
+        /// 识别图片。<paramref name="engine"/> 可单次强制指定 "windows" / "paddle"；留空则用全局首选引擎。
+        /// </summary>
+        public static async Task<OcrOutcome> RecognizeAsync(BitmapSource source, string engine = null)
         {
-            if (PreferredEngine == "paddle")
+            var usePaddle = (string.IsNullOrWhiteSpace(engine) ? PreferredEngine : engine) == "paddle";
+
+            if (usePaddle)
             {
                 // BitmapSource 归 UI 线程持有：PNG 编码在当前（UI）线程完成，后台线程只拿字节流送 Paddle，
                 // 避免跨线程访问 BitmapFrameDecode 抛 “另一个线程拥有该对象”。
@@ -190,12 +198,14 @@ namespace PinOCR
                 }
 
                 var paddle = await System.Threading.Tasks.Task.Run(() => PaddleOcrBackend.Recognize(source, png));
+                paddle.PaddleMissingPlugin = PaddleOcrBackend.IsMissingPlugin;
                 if (string.IsNullOrEmpty(paddle.Failure))
                     return paddle;
 
                 // Paddle 初始化或识别失败时自动回退到 Windows 自带引擎，保证功能仍可用
                 Log.Write("paddle ocr fallback to windows: " + paddle.Failure);
                 var win = await WindowsRecognizeAsync(source);
+                win.PaddleMissingPlugin = paddle.PaddleMissingPlugin;
                 if (!string.IsNullOrEmpty(win.Failure))
                     win.Failure = "PaddleOCR：" + paddle.Failure + "；Windows OCR：" + win.Failure;
                 return win;
@@ -300,7 +310,7 @@ namespace PinOCR
             return outcome;
         }
 
-        private static string Tidy(string text)
+        internal static string Tidy(string text)
         {
             if (string.IsNullOrEmpty(text))
                 return string.Empty;
@@ -432,6 +442,123 @@ namespace PinOCR
                 encoder.Save(memory);
                 return memory.ToArray();
             }
+        }
+    }
+
+    /// <summary>
+    /// 微信式按字连选：把每一行的文字在该行定位框内等宽切成一个个字槽，
+    /// 命中到具体的「行 + 槽位」，再按阅读顺序取起止之间的连续文字（可跨行）。
+    /// 纯几何/文本辅助，不碰 UI 控件。
+    /// </summary>
+    internal static class OcrTextSelect
+    {
+        public sealed class Hit
+        {
+            public int Line;
+            public int Slot;
+        }
+
+        /// <summary>点在图上命中到的字；点在空白处返回 null。</summary>
+        public static Hit HitTest(IList<OcrLineBox> lines, IList<Rect> bands, Point p)
+        {
+            if (lines == null || bands == null || lines.Count == 0)
+                return null;
+
+            // 优先：点落在某个有字的行框内
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if (bands[i].Contains(p))
+                {
+                    var hit = NewHit(lines[i], bands[i], i, p.X);
+                    if (hit != null)
+                        return hit;
+                }
+            }
+
+            // 点落在文字旁边一点：按中心距离就近找一行有字的
+            var best = -1;
+            var bestDist = double.MaxValue;
+            for (var i = 0; i < lines.Count; i++)
+            {
+                if ((lines[i].Text?.Length ?? 0) <= 0)
+                    continue;
+
+                var b = bands[i];
+                var cx = b.X + b.Width / 2;
+                var cy = b.Y + b.Height / 2;
+                var d = Math.Sqrt((cx - p.X) * (cx - p.X) + (cy - p.Y) * (cy - p.Y));
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+
+            if (best < 0)
+                return null;
+
+            var nearest = bands[best];
+            // 离最近一行垂直方向太远就不硬选，避免点到空白也带出文字
+            if (Math.Abs(p.Y - (nearest.Y + nearest.Height / 2)) > nearest.Height * 1.5 + 18)
+                return null;
+
+            return NewHit(lines[best], nearest, best, p.X);
+        }
+
+        private static Hit NewHit(OcrLineBox line, Rect band, int lineIndex, double x)
+        {
+            var n = line.Text?.Length ?? 0;
+            if (n <= 0)
+                return null;
+
+            var slotW = band.Width / n;
+            var slot = (int)Math.Floor((x - band.X) / slotW);
+            slot = Math.Clamp(slot, 0, n - 1);
+            return new Hit { Line = lineIndex, Slot = slot };
+        }
+
+        /// <summary>起止两点之间（含）的连续文字，按阅读顺序拼接，跨行用换行连接。</summary>
+        public static string SelectedText(IList<OcrLineBox> lines, Hit a, Hit b)
+        {
+            if (lines == null || a == null || b == null)
+                return string.Empty;
+
+            var start = FlatIndex(lines, a);
+            var end = FlatIndex(lines, b);
+            if (start > end)
+                (start, end) = (end, start);
+
+            var sb = new StringBuilder();
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var n = lines[i].Text?.Length ?? 0;
+                if (n <= 0)
+                    continue;
+
+                var lineStart = FlatIndex(lines, new Hit { Line = i, Slot = 0 });
+                var lineEnd = lineStart + n - 1;
+                var s = Math.Max(lineStart, start);
+                var e = Math.Min(lineEnd, end);
+                if (e < s)
+                    continue;
+
+                if (sb.Length > 0)
+                    sb.AppendLine();
+                sb.Append(lines[i].Text.Substring(s - lineStart, e - s + 1));
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>是否有选中内容（两个命中点都有效即有选中，单击至少选中一个字）。</summary>
+        public static bool HasSelection(Hit a, Hit b) => a != null && b != null;
+
+        private static int FlatIndex(IList<OcrLineBox> lines, Hit hit)
+        {
+            var idx = 0;
+            for (var i = 0; i < hit.Line; i++)
+                idx += lines[i].Text?.Length ?? 0;
+            return idx + hit.Slot;
         }
     }
 }

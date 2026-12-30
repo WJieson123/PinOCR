@@ -172,6 +172,9 @@ namespace PinOCR
         /// <summary>新手模式：显示“已贴图”“批注中”这类操作提示。关掉后提示不再弹，界面更干净。</summary>
         public bool NewbieTips { get; set; } = true;
 
+        /// <summary>开机后自动启动（写入当前用户注册表 Run 键）。默认开启。</summary>
+        public bool AutoStart { get; set; } = true;
+
         /// <summary>识别引擎：windows=系统自带 OCR；paddle=本地 PaddleOCR V5。</summary>
         public string OcrEngine { get; set; } = "windows";
 
@@ -232,6 +235,9 @@ namespace PinOCR
                         case "newbie":
                             settings.NewbieTips = ParseBool(value, settings.NewbieTips);
                             break;
+                        case "autostart":
+                            settings.AutoStart = ParseBool(value, settings.AutoStart);
+                            break;
                         case "ochengine":
                             settings.OcrEngine = value == "paddle" ? "paddle" : "windows";
                             break;
@@ -282,6 +288,8 @@ namespace PinOCR
                     "autopin=" + (AutoPinAfterSnip ? "1" : "0"),
                     "# newbie=1 新手模式，显示操作提示；0 关掉提示，界面更干净",
                     "newbie=" + (NewbieTips ? "1" : "0"),
+                    "# autostart=1 开机后自动启动；0 不随开机启动",
+                    "autostart=" + (AutoStart ? "1" : "0"),
                     "# ochengine=windows 用系统自带 OCR（轻量离线）；paddle 用外置 PaddleOCR V5（更准，首次加载模型较慢）",
                     "ochengine=" + (OcrEngine == "paddle" ? "paddle" : "windows"),
                     "# paddlefolder=外置 PaddleOCR 文件夹路径；留空 = 程序同级 PaddleOCR\\",
@@ -309,6 +317,7 @@ namespace PinOCR
             Ocr = Ocr,
             AutoPinAfterSnip = AutoPinAfterSnip,
             NewbieTips = NewbieTips,
+            AutoStart = AutoStart,
             OcrEngine = OcrEngine,
             PaddleFolder = PaddleFolder,
             AutoShotFolder = AutoShotFolder,

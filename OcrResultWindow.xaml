@@ -41,7 +41,7 @@
             <TextBox x:Name="PreviewBox" Height="64" IsReadOnly="True" BorderThickness="0" Background="Transparent"
                      Padding="10,8" FontFamily="Microsoft YaHei UI" FontSize="13"
                      TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                     Text="（在图片上拖动框选文字，单击选中一整行；选中的文字会显示在这里并自动复制）" />
+                     Text="（在图片上点选或拖动选择文字：单击选一个字，可在行内连续选、也可跨行连续选；选中的文字显示在这里并自动复制）" />
         </Border>
 
         <Grid Grid.Row="3" Margin="0,10,0,0">

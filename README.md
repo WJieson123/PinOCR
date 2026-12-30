@@ -1,24 +1,27 @@
 # 贴图识字（PinOCR）
 
+**截图识字 & 贴图批注 & 自动成PDF**
+
 Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小图 → 右键识别文字 / 圈画批注**。
 识别结果落在图片原位（不另开窗口），批注可撤销、可复制、可另存。
 
-单文件绿色版，**不联网、不上传图片**；文字识别默认用 Windows 自带 OCR，也可选用外置的本地 PaddleOCR V5（设置里切换，找不到组件自动回退 Windows）。
+单文件绿色版，**不联网、不上传图片**；贴图右键可按次选 Windows 自带 OCR（快）或外置本地 PaddleOCR V5（准），找不到 Paddle 组件时自动回退 Windows OCR。
 
 ## 下载
 
-直接下绿色版，双击即用（Windows 10/11 x64，无需安装 .NET）：
+双击即用（Windows 10/11 x64，无需安装 .NET）：
 
 - 最新版：[Releases · latest](https://github.com/WJieson123/PinOCR/releases/latest)
-- 主程序（必下）：`PinOCR.exe`，约 72MB，单文件自包含，无需装 .NET
-- 可选组件：`PaddleOCR.zip`，外置 PaddleOCR V5 模型与运行时（约 400MB 解压后）；只用 Windows 自带 OCR 可不下载
+- **精简外置版**：`PinOCR.exe`，约 72MB，单文件自包含；只用 Windows 自带 OCR 时下这个即可
+- **内嵌版**：`PinOCR-内嵌版.exe`，约 224MB，Paddle 运行时已打进单文件，免下插件、拷到哪都能用
+- **PaddleOCR.zip**（可选）：外置 PaddleOCR V5 运行时与模型，挂在固定的 [paddle-plugin 发布页](https://github.com/WJieson123/PinOCR/releases/download/paddle-plugin/PaddleOCR.zip)，独立于版本 Release，后续不再随新版重复上传
 - 使用文档：`Usage-zhCN.md`
 
-### PaddleOCR 安装（可选）
+### PaddleOCR 安装（可选，仅精简外置版需要）
 
-1. 解压 `PaddleOCR.zip`，得到 `PaddleOCR` 文件夹；
-2. 把它放到 `PinOCR.exe` 同级目录（或在「快捷键与设置 → 文字识别 → Paddle 组件目录」里指定解压位置）；
-3. 在识别引擎里选 `PaddleOCR V5` 即可。没放组件或加载失败时，会自动回退 Windows 自带 OCR。
+1. 从上面的固定地址下载 `PaddleOCR.zip`，放到 `PinOCR.exe` 同级目录；
+2. 首次在贴图右键选「Paddle 内核（准）」时，程序自动把 zip 解压到同级 `PaddleOCR` 文件夹再加载；
+3. 也可以在「快捷键与设置 → 文字识别 → Paddle 组件目录」里指定已解压的组件位置；设置窗口里还有「下载 Paddle 插件」入口。没放组件或加载失败时，弹窗提示并自动回退 Windows 自带 OCR。
 
 exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信息 → 仍要运行」。
 
@@ -29,7 +32,8 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 | 框选贴图 | 全屏冻结后拖出矩形，松手即贴在原位置、原尺寸，置顶显示 |
 | 贴剪贴板图片 | `F3` 先把图贴成**待确认**：四周虚线框 + 图片下方确认条，滚轮调不透明度（10%~100%，一格 5%），**右键**选 100/80/60/40/20%，**鼠标中键或点「确认贴图」**落定 —— 按当前透明度贴到屏幕并复制到剪贴板；`Esc` / 双击 /「取消」这张不贴、剪贴板不动 |
 | 悬停 / 双击 | 鼠标移到贴图上显示边框，双击关闭该贴图；刚贴上去时四周蓝边亮 1 秒后淡出，一眼看到图贴在哪 |
-| 原位识字 | 贴图上右键 → 识别文字；识别结果按原图位置排版，可拖选、单击选行、`Ctrl+A` / `Ctrl+C` |
+| 原位识字 | 贴图右键 →「Windows 内核，快」或「Paddle 内核，准」；识别结果按原图位置排版，单击选一个字、拖动连续选字（可跨行）、`Ctrl+A` / `Ctrl+C` |
+| 开机自启动 | 默认开机自动启动；可在「快捷键与设置」里关掉（只写当前用户注册表 Run 键，不要管理员权限） |
 | 调整透明度 | 已贴好的图：右键 →「调整透明度（滚轮）」，图片下方确认条重新出现（按钮是「完成」），滚轮调、中键 /「完成」/ `Esc` / 右键 收工；只影响显示，复制、另存、识别、批注都用原像素 |
 | 批注 | 矩形、椭圆、**实心矩形、实心椭圆**、箭头、画笔、荧光笔、马赛克、文字、橡皮、**背景擦**共 11 种；**12 个常用色（含白/黑/灰）+ 彩虹块自定义颜色（十六进制 / RGB 混色 / 不透明度）**；工具栏在图片外侧不遮挡；线型/箭头下拉选择；滚轮只在有可调对象时改线宽或字号 |
 | 异形 / 透明贴图 | 批注里「背擦」（`B` 键）抹过的地方变透明（alpha=0，边缘 1px 羽化），擦掉背景就是一整张异形贴图；鼠标处有笔头光圈、滚轮调笔头（6~320 px）、`Ctrl+Z` 按笔撤销；**透明处默认点得穿**（点下去落到下面的窗口）；复制同时放位图与 PNG 保 alpha，另存 PNG 保透明（JPG 会白底）；透明 PNG 贴进来直接透出桌面 |
@@ -56,11 +60,17 @@ exe 未做代码签名，首次运行若被 SmartScreen 拦下，选「更多信
 ```powershell
 git clone https://github.com/WJieson123/PinOCR.git
 cd PinOCR
-# 主程序（瘦身后的单文件 exe，不含 Paddle）
+# 精简外置版（单文件 exe，不含 Paddle，约 72MB）
 dotnet publish PinOCR.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
-  -o ..\贴图识字
+  -p:EmbedPaddle=false -o <输出目录>
+
+# 内嵌版（把 Paddle 运行时 zip 打进单文件，约 224MB）
+dotnet publish PinOCR.csproj -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+  -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
+  -p:EmbedPaddle=true -o <输出目录>
 ```
 
 外置 Paddle 组件（框架依赖，复用主程序运行时）：
@@ -72,7 +82,7 @@ dotnet publish PaddlePlugin.csproj -c Release -r win-x64 --no-self-contained `
 # 去掉其中的 Microsoft.Windows.SDK.NET.dll / WinRT.Runtime.dll / *.pdb，再把整个 PaddleOCR 文件夹打成 PaddleOCR.zip
 ```
 
-主程序产物为 `..\贴图识字\PinOCR.exe`（自包含单文件，约 72MB，不含 Paddle）；Paddle 外置组件由 `PaddlePlugin/` 工程单独发布，打包成 `PaddleOCR.zip`。
+精简外置版只放 `PinOCR.exe`；内嵌版只放 `PinOCR-内嵌版.exe`；外置插件 `PaddleOCR.zip` 挂在固定的 paddle-plugin 发布上，不随版本 Release 重复打包。Paddle 外置组件由 `PaddlePlugin/` 工程单独发布。
 
 ## 许可
 

@@ -9,11 +9,20 @@ namespace PinOCR
         public const string ProductName = "贴图识字";
         public const string ProductCode = "PinOCR";
 
+        /// <summary>一句话功能标语：截图识字 & 贴图批注 & 自动成PDF。</summary>
+        public const string Tagline = "截图识字 & 贴图批注 & 自动成PDF";
+
         /// <summary>开源源码仓库地址。</summary>
         public const string RepoUrl = "https://github.com/WJieson123/PinOCR";
         /// <summary>最新版本发布页：点进去直接在 GitHub 下载 exe。</summary>
         public const string LatestReleaseUrl = "https://github.com/WJieson123/PinOCR/releases/latest";
-        public const string Version = "1.4.6";
+
+        /// <summary>
+        /// 外置 PaddleOCR 插件固定下载地址。独立于各版本 Release（固定挂在 paddle-plugin 发布上），
+        /// 后续新版不再重复上传这个 150MB 运行时包，地址保持不变。
+        /// </summary>
+        public const string PaddlePluginUrl = "https://github.com/WJieson123/PinOCR/releases/download/paddle-plugin/PaddleOCR.zip";
+        public const string Version = "1.4.9";
         public const string Author = "WJieson";
         public const string Email = "WJieson@163.com";
 
@@ -106,6 +115,16 @@ namespace PinOCR
         /// <summary>历史修订记录（新的在上）。</summary>
         public static readonly Revision[] History =
         {
+            new Revision("1.4.9", "2026-12-30",
+                "Paddle 插件改为固定下载地址（独立于版本 Release，后续不再随新版重复上传）；设置窗口「文字识别」里新增插件下载入口。\n" +
+                "  · 右键贴图或快捷键选 Paddle 而插件缺失时，弹窗提示缺少插件并给出「打开设置 / 下载插件」两个出路，单击即关闭；识别自动回退 Windows 内核。\n" +
+                "  · 自定义颜色面板新增屏幕取色吸管：按下拖动、松开取该处像素，Esc/右键取消。"),
+            new Revision("1.4.8", "2026-12-30",
+                "新增开机自启动开关（默认开启，写当前用户注册表 Run 键，可在设置里关掉）。\n" +
+                "贴图右键把文字识别拆成「Windows 内核（快）」「Paddle 内核（准）」两个按次选用的入口。\n" +
+                "外置 Paddle 组件随包以 PaddleOCR.zip 分发，首次选 Paddle 时自动解压加载；主程序产出单文件版与外置插件版两个产物。"),
+            new Revision("1.4.7", "2026-12-29",
+                "识别结果改为按字选择（对齐微信截图识字）：单击选一个字，按住拖动在行内连续选字、也可跨行连续选，不再强制整行入选；选中文字即时复制，Ctrl+A 全选、Ctrl+C 复制不变。"),
             new Revision("1.4.6", "2026-12-29",
                 "PaddleOCR 改为外置可选组件：主程序不再打包 Paddle 原生运行时与模型，exe 回到约 72MB。\n" +
                 "  · 把 PaddleOCR 文件夹放到程序同级目录（或在设置里指定它的位置）才启用 Paddle；\n" +

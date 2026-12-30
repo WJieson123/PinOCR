@@ -14,7 +14,7 @@
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
     <AssemblyTitle>贴图识字</AssemblyTitle>
     <Product>贴图识字</Product>
-    <Version>1.4.6</Version>
+    <Version>1.4.9</Version>
     <Copyright>Copyright (c) 2026 WJieson</Copyright>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -29,6 +29,12 @@
   <ItemGroup>
     <Compile Remove="PaddlePlugin\**" />
     <None Remove="PaddlePlugin\**" />
+  </ItemGroup>
+
+  <!-- 内嵌版：发布时传 -p:EmbedPaddle=true，把 Paddle 运行时 zip 作为 manifest 资源打进程序集；
+       外置插件版默认不传（EmbedPaddle=false），程序集不含该资源，走外置目录反射加载。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="paddle-payload.zip" Condition="'$(EmbedPaddle)' == 'true'" />
   </ItemGroup>
 
 

@@ -92,10 +92,18 @@ namespace PinOCR
 
             lines.Children.Add(new TextBlock
             {
+                Text = AboutInfo.Tagline,
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = AccentBrush,
+                Margin = new Thickness(0, 6, 0, 0)
+            });
+            lines.Children.Add(new TextBlock
+            {
                 Text = "版本 " + AboutInfo.Version + "　·　构建 " + AboutInfo.BuildStamp + "　·　单文件绿色版（不联网、不上传图片）",
                 FontSize = 12.5,
                 Foreground = MutedBrush,
-                Margin = new Thickness(0, 6, 0, 0)
+                Margin = new Thickness(0, 4, 0, 0)
             });
 
             var authorRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };

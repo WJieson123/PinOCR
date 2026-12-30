@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Media.Imaging;
@@ -22,6 +23,9 @@ namespace PinOCR
         private static string _loadError;
         private static string _sidecarDir;
         private static bool _resolveHooked;
+
+        /// <summary>本次失败是否属于「外置插件根本没装/没找到」（区别于组件损坏、加载失败）。</summary>
+        public static bool IsMissingPlugin { get; private set; }
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SetDllDirectoryW(string lpPathName);
@@ -58,7 +62,7 @@ namespace PinOCR
                 }
 
                 outcome.EngineTag = ReadString(result, "EngineTag") ?? "Paddle V5";
-                outcome.Text = ReadString(result, "Text") ?? string.Empty;
+                outcome.Text = OcrService.Tidy(ReadString(result, "Text") ?? string.Empty);
                 outcome.LineCount = ReadInt(result, "LineCount");
                 outcome.ElapsedMs = ReadLong(result, "ElapsedMs");
                 outcome.Failure = ReadString(result, "Failure");
@@ -89,15 +93,17 @@ namespace PinOCR
                 }
 
                 _sidecarDir = ResolveSidecarDir();
+                EnsureExtracted(_sidecarDir);
                 var pluginDll = Path.Combine(_sidecarDir, "PaddlePlugin.dll");
                 if (!File.Exists(pluginDll))
                 {
-                    _loadError = "未找到外置 Paddle 组件：" + pluginDll +
-                                 "（把 PaddleOCR 文件夹放到程序同级目录，或在设置里指定它的位置）";
+                    IsMissingPlugin = true;
+                    _loadError = "未找到外置 Paddle 组件（" + pluginDll + "）：把 PaddleOCR 文件夹放到程序同级目录，或在设置里指定它的位置；也可从 GitHub 下载插件包。";
                     Log.Write(_loadError);
                     error = _loadError;
                     return false;
                 }
+                IsMissingPlugin = false;
 
                 try
                 {
@@ -133,6 +139,11 @@ namespace PinOCR
 
         private static string ResolveSidecarDir()
         {
+            // 内嵌测试版：程序集里带运行时资源，优先解压到 LocalAppData 并从那里加载
+            var embedded = EmbeddedPaddle.ResolveFolder();
+            if (embedded != null)
+                return embedded;
+
             var custom = OcrService.PaddleFolder;
             if (!string.IsNullOrWhiteSpace(custom) && Directory.Exists(custom))
                 return Path.GetFullPath(custom);
@@ -140,6 +151,56 @@ namespace PinOCR
             var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppDomain.CurrentDomain.BaseDirectory;
             var defaultDir = Path.Combine(exeDir, "PaddleOCR");
             return string.IsNullOrWhiteSpace(custom) ? defaultDir : Path.GetFullPath(custom);
+        }
+
+        /// <summary>
+        /// 目标目录里还没有插件 dll 时，找随包的 `PaddleOCR.zip` 就地解压；
+        /// 解压目录之后再被反射加载。zip 不在就保持原样，交给上层回退 Windows OCR。
+        /// </summary>
+        private static void EnsureExtracted(string targetDir)
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(targetDir, "PaddlePlugin.dll")))
+                    return;
+
+                var exeDir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppDomain.CurrentDomain.BaseDirectory;
+                var parentDir = Path.GetDirectoryName(targetDir) ?? targetDir;
+                var candidates = new[]
+                {
+                    Path.Combine(exeDir, "PaddleOCR.zip"),
+                    Path.Combine(parentDir, "PaddleOCR.zip")
+                };
+
+                var zip = Array.Find(candidates, File.Exists);
+                if (zip == null)
+                    return;
+
+                Directory.CreateDirectory(targetDir);
+                Log.Write("paddle plugin zip found: " + zip + ", extracting to " + targetDir);
+
+                using (var archive = ZipFile.OpenRead(zip))
+                {
+                    archive.ExtractToDirectory(targetDir, overwriteFiles: true);
+                }
+
+                // 兼容旧包：压缩条目可能多套一层同名目录（PaddleOCR/xxx），把内层内容抬到目标目录
+                var nested = Path.Combine(targetDir, "PaddleOCR");
+                if (!File.Exists(Path.Combine(targetDir, "PaddlePlugin.dll")) && Directory.Exists(nested))
+                {
+                    foreach (var file in Directory.GetFiles(nested))
+                        File.Move(file, Path.Combine(targetDir, Path.GetFileName(file)), overwrite: true);
+                    foreach (var dir in Directory.GetDirectories(nested))
+                        Directory.Move(dir, Path.Combine(targetDir, Path.GetFileName(dir)));
+                    Directory.Delete(nested, true);
+                }
+
+                Log.Write("paddle plugin zip extracted: " + targetDir);
+            }
+            catch (Exception ex)
+            {
+                Log.Write("paddle zip extract failed: " + ex.Message);
+            }
         }
 
         private static void HookAssemblyResolve()
@@ -205,7 +266,7 @@ namespace PinOCR
                 var y = ToDouble(t.GetProperty("Y")?.GetValue(item));
                 var w = ToDouble(t.GetProperty("W")?.GetValue(item));
                 var h = ToDouble(t.GetProperty("H")?.GetValue(item));
-                list.Add(new OcrLineBox { Text = text, X = x, Y = y, W = w, H = h });
+                list.Add(new OcrLineBox { Text = OcrService.Tidy(text), X = x, Y = y, W = w, H = h });
             }
             return list;
         }

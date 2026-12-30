@@ -15,7 +15,7 @@ namespace PinOCR
 {
     /// <summary>
     /// 贴在屏幕上的图片窗口：无边框、置顶、可拖动、滚轮缩放，鼠标停上去右键出菜单（含文字识别）。
-    /// 识别结果**不再另开窗口**，而是直接盖在这张贴图的对应位置上，可就地框选复制。
+    /// 识别结果**不再另开窗口**，而是直接盖在这张贴图的对应位置上，可就地按字选择复制（单击单字、拖动连续选、可跨行）。
     /// </summary>
     public partial class PinnedWindow : Window
     {
@@ -36,13 +36,14 @@ namespace PinOCR
         // 文字识别（原位）状态
         private List<OcrLineBox> _ocrLines;
         private readonly List<Border> _bands = new List<Border>();
-        private readonly List<int> _picked = new List<int>();
-        private Border _rubber;
+        private readonly List<Rect> _bandRects = new List<Rect>();
+        private readonly List<Border> _charHighlights = new List<Border>();
         private System.Windows.Media.Animation.DoubleAnimation _textHintFade;
         private EventHandler _textHintFadeDone;
         private bool _textMode;
         private bool _drag;
-        private Point _dragStart;
+        private OcrTextSelect.Hit _anchor;
+        private OcrTextSelect.Hit _caret;
 
         public PinnedWindow(BitmapSource source, double physLeft, double physTop, double zoom = 1.0, bool pending = false)
         {
@@ -396,15 +397,21 @@ namespace PinOCR
 
             if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
             {
-                if (_picked.Count > 0)
+                if (OcrTextSelect.HasSelection(_anchor, _caret))
                     CopyPickedLines();
+                else
+                    CopyAllLines();
                 e.Handled = true;
             }
         }
 
         // ---- 文字识别（在原贴图位置上） ----
 
-        private async void OcrItem_Click(object sender, RoutedEventArgs e)
+        private void OcrWinItem_Click(object sender, RoutedEventArgs e) => StartOcr("windows");
+
+        private void OcrPaddleItem_Click(object sender, RoutedEventArgs e) => StartOcr("paddle");
+
+        private async void StartOcr(string engine)
         {
             if (_busy)
                 return;
@@ -421,13 +428,19 @@ namespace PinOCR
             _busy = true;
             var previousCursor = Cursor;
             Cursor = Cursors.Wait;
-            Log.Write("ocr click: start source=" + _source.PixelWidth + "x" + _source.PixelHeight);
+            Log.Write("ocr click: start source=" + _source.PixelWidth + "x" + _source.PixelHeight + " engine=" + engine);
 
             try
             {
-                var outcome = await OcrService.RecognizeAsync(_source);
+                var outcome = await OcrService.RecognizeAsync(_source, engine);
                 Log.Write("ocr click: done failure='" + outcome.Failure + "' lines=" + outcome.LineCount +
                           " ms=" + outcome.ElapsedMs);
+
+                if (outcome.PaddleMissingPlugin)
+                {
+                    var dlg = new PaddleMissingWindow(() => OpenSettings?.Invoke()) { Owner = this };
+                    dlg.ShowDialog();
+                }
 
                 if (!string.IsNullOrEmpty(outcome.Failure))
                 {
@@ -457,19 +470,7 @@ namespace PinOCR
         private void EnterTextMode(OcrOutcome outcome)
         {
             _ocrLines = outcome.Lines;
-            _picked.Clear();
-
-            if (_rubber == null)
-            {
-                _rubber = new Border
-                {
-                    BorderBrush = BandPickEdge,
-                    BorderThickness = new Thickness(1),
-                    Background = new SolidColorBrush(Color.FromArgb(0x22, 0x3B, 0x9E, 0xFF)),
-                    Visibility = Visibility.Collapsed,
-                    IsHitTestVisible = false
-                };
-            }
+            ClearSelection();
 
             _textMode = true;
             TextLayer.Visibility = Visibility.Visible;
@@ -478,7 +479,7 @@ namespace PinOCR
 
             RebuildTextBands();
 
-            ShowTextHint("识别 " + outcome.LineCount + " 行（" + outcome.ElapsedMs + " ms）· 拖动框选要复制的文字，单击选一整行 · Ctrl+A 全选 · Esc/右键 退出");
+            ShowTextHint("识别 " + outcome.LineCount + " 行（" + outcome.ElapsedMs + " ms）· 单击选一个字，拖动连续选字、可跨行 · Ctrl+A 全选 · Esc/右键 退出");
 
             try
             {
@@ -496,11 +497,13 @@ namespace PinOCR
         {
             _textMode = false;
             _drag = false;
-            _picked.Clear();
+            ClearSelection();
 
             TextLayer.Visibility = Visibility.Collapsed;
             TextLayer.Children.Clear();
             _bands.Clear();
+            _bandRects.Clear();
+            _charHighlights.Clear();
             TextHint.Visibility = Visibility.Collapsed;
             Cursor = Cursors.Arrow;
 
@@ -516,6 +519,8 @@ namespace PinOCR
 
             TextLayer.Children.Clear();
             _bands.Clear();
+            _bandRects.Clear();
+            _charHighlights.Clear();
 
             var dipWidth = ImageHost.ActualWidth > 1 ? ImageHost.ActualWidth : Width;
             var dipHeight = ImageHost.ActualHeight > 1 ? ImageHost.ActualHeight : Height;
@@ -529,25 +534,27 @@ namespace PinOCR
 
                 var band = new Border
                 {
-                    Background = _picked.Contains(i) ? BandPick : BandIdle,
-                    BorderBrush = _picked.Contains(i) ? BandPickEdge : BandIdleEdge,
+                    Background = BandIdle,
+                    BorderBrush = BandIdleEdge,
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(2),
                     IsHitTestVisible = false,
                     ToolTip = line.Text
                 };
 
-                Canvas.SetLeft(band, Math.Max(0, line.X * scaleX - 1));
-                Canvas.SetTop(band, Math.Max(0, line.Y * scaleY - 1));
+                var left = Math.Max(0, line.X * scaleX - 1);
+                var top = Math.Max(0, line.Y * scaleY - 1);
                 band.Width = Math.Max(3, line.W * scaleX + 2);
                 band.Height = Math.Max(5, line.H * scaleY + 2);
+                Canvas.SetLeft(band, left);
+                Canvas.SetTop(band, top);
 
                 TextLayer.Children.Add(band);
                 _bands.Add(band);
+                _bandRects.Add(new Rect(left, top, band.Width, band.Height));
             }
 
-            TextLayer.Children.Add(_rubber);
-            _rubber.Visibility = Visibility.Collapsed;
+            RefreshSelection();
         }
 
         private void TextLayer_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -556,11 +563,15 @@ namespace PinOCR
                 return;
 
             e.Handled = true;
-            ClearPicked();
+            ClearSelection();
 
             _drag = true;
-            _dragStart = e.GetPosition(TextLayer);
-            _rubber.Visibility = Visibility.Collapsed;
+            var hit = OcrTextSelect.HitTest(_ocrLines, _bandRects, e.GetPosition(TextLayer));
+            _anchor = hit;
+            _caret = hit;
+            if (hit != null)
+                RefreshSelection();
+
             TextLayer.CaptureMouse();
         }
 
@@ -569,16 +580,12 @@ namespace PinOCR
             if (!_textMode || !_drag)
                 return;
 
-            var point = e.GetPosition(TextLayer);
-            var rect = Normalize(_dragStart, point);
+            var hit = OcrTextSelect.HitTest(_ocrLines, _bandRects, e.GetPosition(TextLayer));
+            if (hit == null)
+                return;
 
-            Canvas.SetLeft(_rubber, rect.X);
-            Canvas.SetTop(_rubber, rect.Y);
-            _rubber.Width = Math.Max(1, rect.Width);
-            _rubber.Height = Math.Max(1, rect.Height);
-            _rubber.Visibility = Visibility.Visible;
-
-            ApplySelection(rect);
+            _caret = hit;
+            RefreshSelection();
         }
 
         private void TextLayer_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -590,119 +597,150 @@ namespace PinOCR
             _drag = false;
             TextLayer.ReleaseMouseCapture();
 
-            var point = e.GetPosition(TextLayer);
-            var rect = Normalize(_dragStart, point);
+            var hit = OcrTextSelect.HitTest(_ocrLines, _bandRects, e.GetPosition(TextLayer));
+            if (hit != null)
+                _caret = hit;
 
-            if (rect.Width < 4 && rect.Height < 4)
-                ApplySelection(PickLineAt(point));
-            else
-                ApplySelection(rect);
-
-            if (_picked.Count == 0)
+            if (!OcrTextSelect.HasSelection(_anchor, _caret))
             {
-                ShowTextHint("这里没有文字，拖到文字上再松手；单击可选一整行 · Esc/右键 退出");
+                ShowTextHint("这里没有文字，点到字上再选；拖动可连续选字、跨行选择 · Esc/右键 退出");
                 return;
             }
 
-            _rubber.Visibility = Visibility.Collapsed;
             CopyPickedLines();
         }
 
-        private void ApplySelection(Rect rect)
+        /// <summary>重画选中高亮：行底纹保持淡色，选中的字逐个铺蓝底。</summary>
+        private void RefreshSelection()
         {
-            _picked.Clear();
+            foreach (var hl in _charHighlights)
+                TextLayer.Children.Remove(hl);
+            _charHighlights.Clear();
 
             for (var i = 0; i < _bands.Count; i++)
             {
-                var band = _bands[i];
-                var bandRect = new Rect(Canvas.GetLeft(band), Canvas.GetTop(band), band.Width, band.Height);
-                var hit = rect.Width <= 0 || rect.Height <= 0
-                    ? bandRect.Contains(rect.X, rect.Y)
-                    : bandRect.IntersectsWith(rect);
-
-                if (hit)
-                    _picked.Add(i);
+                _bands[i].Background = BandIdle;
+                _bands[i].BorderBrush = BandIdleEdge;
+                _bands[i].BorderThickness = new Thickness(1);
             }
 
-            RefreshBands();
-        }
+            if (!OcrTextSelect.HasSelection(_anchor, _caret))
+                return;
 
-        private Rect PickLineAt(Point point)
-        {
-            foreach (var band in _bands)
-            {
-                var bandRect = new Rect(Canvas.GetLeft(band), Canvas.GetTop(band), band.Width, band.Height);
-                if (bandRect.Contains(point))
-                    return bandRect;
-            }
+            var start = FlatIndex(_anchor);
+            var end = FlatIndex(_caret);
+            if (start > end)
+                (start, end) = (end, start);
 
-            Border nearest = null;
-            var best = 14.0;
-            foreach (var band in _bands)
+            var flat = 0;
+            for (var i = 0; i < _ocrLines.Count; i++)
             {
-                var cx = Canvas.GetLeft(band) + band.Width / 2;
-                var cy = Canvas.GetTop(band) + band.Height / 2;
-                var distance = Math.Sqrt((cx - point.X) * (cx - point.X) + (cy - point.Y) * (cy - point.Y));
-                if (distance < best)
+                var line = _ocrLines[i];
+                var n = line.Text?.Length ?? 0;
+                if (n <= 0)
                 {
-                    best = distance;
-                    nearest = band;
+                    flat += n;
+                    continue;
                 }
-            }
 
-            return nearest == null
-                ? new Rect(point.X, point.Y, 0, 0)
-                : new Rect(Canvas.GetLeft(nearest), Canvas.GetTop(nearest), nearest.Width, nearest.Height);
+                var lineStart = flat;
+                var lineEnd = flat + n - 1;
+                var s = Math.Max(lineStart, start);
+                var e = Math.Min(lineEnd, end);
+                flat += n;
+                if (e < s)
+                    continue;
+
+                var band = _bandRects[i];
+                var slotW = band.Width / n;
+                for (var slot = s - lineStart; slot <= e - lineStart; slot++)
+                {
+                    var hl = new Border
+                    {
+                        Background = BandPick,
+                        BorderBrush = BandPickEdge,
+                        BorderThickness = new Thickness(1),
+                        CornerRadius = new CornerRadius(2),
+                        IsHitTestVisible = false
+                    };
+                    Canvas.SetLeft(hl, band.X + slot * slotW);
+                    Canvas.SetTop(hl, band.Y);
+                    hl.Width = slotW;
+                    hl.Height = band.Height;
+                    TextLayer.Children.Add(hl);
+                    _charHighlights.Add(hl);
+                }
+
+                _bands[i].BorderBrush = BandPickEdge;
+            }
         }
 
-        private void RefreshBands()
+        private int FlatIndex(OcrTextSelect.Hit hit)
         {
-            for (var i = 0; i < _bands.Count; i++)
-            {
-                var picked = _picked.Contains(i);
-                var band = _bands[i];
-                band.Background = picked ? BandPick : BandIdle;
-                band.BorderBrush = picked ? BandPickEdge : BandIdleEdge;
-                band.BorderThickness = new Thickness(picked ? 1.5 : 1);
-            }
+            var idx = 0;
+            for (var i = 0; i < hit.Line; i++)
+                idx += _ocrLines[i].Text?.Length ?? 0;
+            return idx + hit.Slot;
         }
 
-        private void ClearPicked()
+        private void ClearSelection()
         {
-            _picked.Clear();
-            RefreshBands();
-            _rubber.Visibility = Visibility.Collapsed;
+            _anchor = null;
+            _caret = null;
+            RefreshSelection();
         }
 
         private void SelectAllLines()
         {
-            _picked.Clear();
-            for (var i = 0; i < (_ocrLines?.Count ?? 0); i++)
-                _picked.Add(i);
+            if (_ocrLines == null || _ocrLines.Count == 0)
+                return;
 
-            RefreshBands();
+            var lastLine = _ocrLines.Count - 1;
+            var lastSlot = (_ocrLines[lastLine].Text?.Length ?? 1) - 1;
+            _anchor = new OcrTextSelect.Hit { Line = 0, Slot = 0 };
+            _caret = new OcrTextSelect.Hit { Line = lastLine, Slot = Math.Max(0, lastSlot) };
+            RefreshSelection();
             CopyPickedLines();
         }
 
         private void CopyPickedLines()
         {
-            if (_ocrLines == null || _picked.Count == 0)
+            if (_ocrLines == null || !OcrTextSelect.HasSelection(_anchor, _caret))
                 return;
 
-            var builder = new StringBuilder();
-            foreach (var index in _picked)
-            {
-                if (builder.Length > 0)
-                    builder.AppendLine();
-                builder.Append(_ocrLines[index].Text);
-            }
+            var text = OcrTextSelect.SelectedText(_ocrLines, _anchor, _caret);
+            if (string.IsNullOrWhiteSpace(text))
+                return;
 
-            var text = builder.ToString();
             var copied = ClipboardHelper.SetText(text);
 
             ShowTextHint(copied
-                ? "已选中 " + _picked.Count + " 行（" + text.Length + " 字），已复制到剪贴板 · Ctrl+A 全选 · Esc/右键 退出"
-                : "已选中 " + _picked.Count + " 行，但剪贴板被占用，请再点一次或按 Ctrl+C · Esc/右键 退出");
+                ? "已选中 " + text.Length + " 字，已复制到剪贴板 · Ctrl+A 全选 · Esc/右键 退出"
+                : "已选中 " + text.Length + " 字，但剪贴板被占用，请再点一次或按 Ctrl+C · Esc/右键 退出");
+        }
+
+        /// <summary>没有框选时，Ctrl+C 回退复制识别到的全部文字。</summary>
+        private void CopyAllLines()
+        {
+            if (_ocrLines == null || _ocrLines.Count == 0)
+                return;
+
+            var sb = new StringBuilder();
+            foreach (var line in _ocrLines)
+            {
+                if (!string.IsNullOrWhiteSpace(line.Text))
+                    sb.AppendLine(line.Text);
+            }
+
+            var text = sb.ToString().TrimEnd();
+            if (string.IsNullOrWhiteSpace(text))
+                return;
+
+            var copied = ClipboardHelper.SetText(text);
+
+            ShowTextHint(copied
+                ? "已复制全部 " + text.Length + " 字到剪贴板 · Esc/右键 退出"
+                : "剪贴板被占用，请再按一次 Ctrl+C · Esc/右键 退出");
         }
 
         /// <summary>
@@ -740,13 +778,6 @@ namespace PinOCR
             };
             _textHintFade.Completed += _textHintFadeDone;
             TextHint.BeginAnimation(UIElement.OpacityProperty, _textHintFade);
-        }
-
-        private static Rect Normalize(Point a, Point b)
-        {
-            var x = Math.Min(a.X, b.X);
-            var y = Math.Min(a.Y, b.Y);
-            return new Rect(x, y, Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
         }
 
         // ---- 菜单里的其它项 ----
@@ -860,6 +891,9 @@ namespace PinOCR
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        /// <summary>打开设置窗口的回调，由 App 启动时注入；缺失插件弹窗的「打开设置」走这里。</summary>
+        public static Action OpenSettings;
 
         private static AboutWindow _aboutWindow;
 

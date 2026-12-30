@@ -127,6 +127,10 @@
                           Content="新手模式：显示操作提示" />
                 <TextBlock Margin="20,2,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
                            Text="关掉以后，「已贴图」「批注中」这类提示和快捷键提示都不再弹，界面更干净；报错提示仍然会显示。" />
+                <CheckBox x:Name="AutoStartBox" Margin="0,10,0,0" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328"
+                          Content="开机后自动启动" />
+                <TextBlock Margin="20,2,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
+                           Text="写入当前用户的开机启动项（不写系统级目录，不需要管理员权限）；取消勾选后下次开机不再自动运行。" />
             </StackPanel>
         </Border>
 
@@ -138,9 +142,10 @@
                         <ColumnDefinition Width="132" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="识别引擎" VerticalAlignment="Center" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
+                    <TextBlock Grid.Column="0" Text="默认引擎" VerticalAlignment="Center" FontFamily="Microsoft YaHei UI" FontSize="12.5" Foreground="#1F2328" />
                     <ComboBox x:Name="EngineBox" Grid.Column="1" Height="32" VerticalContentAlignment="Center"
-                              FontFamily="Microsoft YaHei UI" FontSize="12.5">
+                              FontFamily="Microsoft YaHei UI" FontSize="12.5"
+                              ToolTip="右键贴图时可按次分别选 Windows / Paddle；这里只是按 F4 识别剪贴板图片时的默认引擎">
                         <ComboBoxItem Content="Windows 自带 OCR（轻量、离线）" Tag="windows" />
                         <ComboBoxItem Content="PaddleOCR V5（外置组件、本地、更准）" Tag="paddle" />
                     </ComboBox>
@@ -157,8 +162,11 @@
                              ToolTip="留空 = 程序同级 PaddleOCR\；把外置 PaddleOCR 文件夹放到这里即可被识别" />
                     <Button Grid.Column="2" Content="浏览…" Margin="8,0,0,0" Style="{StaticResource PlainButton}" Click="PaddleFolder_Click" />
                 </Grid>
-                <TextBlock Margin="132,4,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
-                           Text="PaddleOCR 是随包下载的外置组件（不打进 exe）：把 PaddleOCR 文件夹放到程序同级目录，或在这里指定位置；首次识别会加载模型、稍慢。找不到组件时选 Paddle 会自动回退 Windows 自带 OCR。" />
+                <Button x:Name="PaddleDownloadButton" Content="下载 Paddle 插件（固定地址）" Margin="132,8,0,0" HorizontalAlignment="Left"
+                        Style="{StaticResource PlainButton}" Click="PaddleDownload_Click"
+                        ToolTip="在浏览器打开固定的插件下载页；该包独立于版本 Release，后续不再随新版重复上传" />
+                <TextBlock Margin="132,6,0,0" FontFamily="Microsoft YaHei UI" FontSize="11.5" Foreground="#6B7280" TextWrapping="Wrap"
+                           Text="PaddleOCR 是外置组件（不打进 exe）：下载 PaddleOCR.zip 后放到程序同级目录，首次选 Paddle 时会自动解压到 PaddleOCR 文件夹；也可以在这里指定已解压的组件目录。找不到组件时选 Paddle 会自动回退 Windows 自带 OCR。" />
             </StackPanel>
         </Border>
 

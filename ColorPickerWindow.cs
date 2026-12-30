@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace PinOCR
@@ -125,6 +126,18 @@ namespace PinOCR
                 FontSize = 11.5,
                 Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA3, 0xAF))
             });
+
+            var pickerBtn = new Button
+            {
+                Content = "取色",
+                Padding = new Thickness(10, 4, 10, 4),
+                Margin = new Thickness(8, 0, 0, 0),
+                FontSize = 12.5,
+                ToolTip = "按下并拖动，在屏幕任意位置松开即取该处颜色（Esc / 右键取消）"
+            };
+            pickerBtn.Click += (s, e) => StartEyedropper();
+            hexRow.Children.Add(pickerBtn);
+
             root.Children.Add(hexRow);
 
             _r = MakeSlider(out _rValue, root, "红 R", 0, 255);
@@ -357,6 +370,98 @@ namespace PinOCR
 
         private static bool TryParseHex(string text, out int value)
             => int.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out value);
+
+        /// <summary>进入屏幕取色：按下拖动，松开时取松开位置的屏幕像素颜色；Esc / 右键取消。</summary>
+        private void StartEyedropper()
+        {
+            var vs = System.Windows.Forms.SystemInformation.VirtualScreen;
+
+            var overlay = new Window
+            {
+                WindowStyle = WindowStyle.None,
+                AllowsTransparency = true,
+                Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)),
+                ShowInTaskbar = false,
+                Topmost = true,
+                ResizeMode = ResizeMode.NoResize,
+                Cursor = Cursors.Cross,
+                Left = vs.Left,
+                Top = vs.Top,
+                Width = vs.Width,
+                Height = vs.Height
+            };
+            if (Owner != null)
+                overlay.Owner = Owner;
+
+            // 蒙层几何直接用物理像素铺满整个虚拟屏幕，避免多屏 / 缩放把边缘留空
+            overlay.SourceInitialized += (s, e) =>
+            {
+                var hwnd = new WindowInteropHelper(overlay).Handle;
+                if (hwnd != IntPtr.Zero)
+                {
+                    Native.SetWindowPos(hwnd, IntPtr.Zero, vs.Left, vs.Top, vs.Width, vs.Height,
+                        Native.SWP_NOZORDER | Native.SWP_SHOWWINDOW);
+                }
+            };
+
+            var picking = false;
+
+            overlay.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                picking = true;
+                overlay.CaptureMouse();
+                e.Handled = true;
+            };
+
+            overlay.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                if (!picking)
+                    return;
+                picking = false;
+                var cur = Native.GetCursorPosition();
+                var color = SampleScreenColor(cur.X, cur.Y);
+                overlay.Close();
+                // 只取 RGB，保留面板当前的不透明度
+                SetRgb(color, null);
+                e.Handled = true;
+            };
+
+            overlay.PreviewKeyDown += (s, e) =>
+            {
+                if (e.Key == Key.Escape)
+                {
+                    overlay.Close();
+                    e.Handled = true;
+                }
+            };
+
+            overlay.PreviewMouseRightButtonUp += (s, e) =>
+            {
+                overlay.Close();
+                e.Handled = true;
+            };
+
+            overlay.ShowDialog();
+        }
+
+        /// <summary>读取物理屏幕坐标处 1×1 像素的颜色（只取 RGB）。</summary>
+        private static Color SampleScreenColor(int x, int y)
+        {
+            try
+            {
+                using (var bitmap = new System.Drawing.Bitmap(1, 1, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                using (var g = System.Drawing.Graphics.FromImage(bitmap))
+                {
+                    g.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(1, 1), System.Drawing.CopyPixelOperation.SourceCopy);
+                    var px = bitmap.GetPixel(0, 0);
+                    return Color.FromRgb(px.R, px.G, px.B);
+                }
+            }
+            catch
+            {
+                return Colors.Black;
+            }
+        }
 
         private Color CurrentColor()
         {

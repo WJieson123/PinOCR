@@ -63,7 +63,7 @@ namespace PinOCR
             _notifyIcon = new NotifyIcon
             {
                 Icon = CreateIcon(),
-                Text = "贴图识字：截图贴到屏幕上，鼠标停上去右键可识别文字",
+                Text = AboutInfo.ProductName + " · " + AboutInfo.Tagline,
                 Visible = true,
                 ContextMenuStrip = menu
             };
