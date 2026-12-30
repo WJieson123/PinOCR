@@ -448,7 +448,7 @@ git remote add origin <你的仓库地址>
 git push -u origin main
 ```
 
-然后在仓库 → Releases → Draft a new release，Tag 填当前版本号，附件上传：`PinOCR.exe`（精简外置版主程序）、`PinOCR-内嵌版.exe`（Paddle 已内嵌）、`使用说明.md`。`PaddleOCR.zip` 单独挂在固定的 `paddle-plugin` 发布上，版本 Release 里不再重复带这个大包。
+然后在仓库 → Releases → Draft a new release，Tag 填当前版本号，附件上传：`PinOCR.exe`（精简外置版主程序）、`PinOCR-embedded.exe`（Paddle 已内嵌）、`使用说明.md`。`PaddleOCR.zip` 单独挂在固定的 `paddle-plugin` 发布上，版本 Release 里不再重复带这个大包。
 
 
 

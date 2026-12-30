@@ -13,7 +13,7 @@ Windows 上的截图贴图小工具：**框选一块屏幕 → 贴成置顶小�
 
 - 最新版：[Releases · latest](https://github.com/WJieson123/PinOCR/releases/latest)
 - **精简外置版**：`PinOCR.exe`，约 72MB，单文件自包含；只用 Windows 自带 OCR 时下这个即可
-- **内嵌版**：`PinOCR-内嵌版.exe`，约 224MB，Paddle 运行时已打进单文件，免下插件、拷到哪都能用
+- **内嵌版**：`PinOCR-embedded.exe`，约 224MB，Paddle 运行时已打进单文件，免下插件、拷到哪都能用
 - **PaddleOCR.zip**（可选）：外置 PaddleOCR V5 运行时与模型，挂在固定的 [paddle-plugin 发布页](https://github.com/WJieson123/PinOCR/releases/download/paddle-plugin/PaddleOCR.zip)，独立于版本 Release，后续不再随新版重复上传
 - 使用文档：`Usage-zhCN.md`
 
@@ -82,7 +82,7 @@ dotnet publish PaddlePlugin.csproj -c Release -r win-x64 --no-self-contained `
 # 去掉其中的 Microsoft.Windows.SDK.NET.dll / WinRT.Runtime.dll / *.pdb，再把整个 PaddleOCR 文件夹打成 PaddleOCR.zip
 ```
 
-精简外置版只放 `PinOCR.exe`；内嵌版只放 `PinOCR-内嵌版.exe`；外置插件 `PaddleOCR.zip` 挂在固定的 paddle-plugin 发布上，不随版本 Release 重复打包。Paddle 外置组件由 `PaddlePlugin/` 工程单独发布。
+精简外置版只放 `PinOCR.exe`；内嵌版只放 `PinOCR-embedded.exe`；外置插件 `PaddleOCR.zip` 挂在固定的 paddle-plugin 发布上，不随版本 Release 重复打包。Paddle 外置组件由 `PaddlePlugin/` 工程单独发布。
 
 ## 许可
 
